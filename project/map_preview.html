@@ -1,0 +1,28 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>서울시립대 보행 경로 테스트</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>body{margin:0;font:15px 'Malgun Gothic',sans-serif;color:#20304a}header{padding:16px 24px;background:#fff}h2{margin:0 0 8px}button{padding:8px 14px;margin-right:8px;cursor:pointer}#map{height:calc(100vh - 155px);background:#f1f5f9}#status{padding:12px 24px;background:#eff6ff}small{color:#64748b}</style>
+<header><h2>서울시립대학교 · 보행 경로 테스트</h2><button id="reset">선택 초기화</button><button id="demo">동서 경로 예시</button><span>지도에서 출발점 → 도착점 순으로 클릭</span><br><small>빨강: 수정한 안내 경계 · 파랑: 경로 계산에 쓰이는 길 · 보라: 계산된 경로 | 입구까지의 연결은 아직 검증하지 않았습니다.</small></header>
+<style>html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}header{flex-shrink:0}#map{height:auto;flex:1;min-height:180px}#status{flex-shrink:0}</style>
+<div id="map"></div><div id="status" role="status">지도 불러오는 중…</div>
+<style>#map.hide-place-names .leaflet-tooltip:not(.route-label){display:none}.name-toggle{margin-left:12px;white-space:nowrap}</style>
+<style>.entrance-icon{background:none;border:0}.entrance-icon svg{display:block;filter:drop-shadow(0 1px 2px #33415555)}.entrance-label{color:#115e59;font-weight:bold;border:1px solid #99d5ce;background:white;box-shadow:0 1px 3px #0002}</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const status=document.querySelector('#status');const map=L.map('map');map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>');
+const markers=L.layerGroup().addTo(map);let routeLayer=null,points=[],allPaths=[];
+const entranceLayer=L.layerGroup().addTo(map);
+const nameToggleLabel=document.createElement('label');nameToggleLabel.className='name-toggle';
+const nameToggle=document.createElement('input');nameToggle.type='checkbox';nameToggle.checked=true;
+nameToggleLabel.append(nameToggle,document.createTextNode('건물명·출입구명'));
+document.querySelector('header').insertBefore(nameToggleLabel,document.querySelector('header br'));
+nameToggle.addEventListener('change',()=>document.querySelector('#map').classList.toggle('hide-place-names',!nameToggle.checked));
+const gateIcon=L.divIcon({className:'entrance-icon',iconSize:[30,30],iconAnchor:[15,15],html:'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#0f766e" stroke="white" stroke-width="2"/><path d="M10 22V8H20V22M7 22H23" fill="none" stroke="white" stroke-width="2"/></svg>'});
+(async()=>{try{const response=await fetch('/entrances.json');if(!response.ok)throw new Error('출입구 데이터 요청 실패');const data=await response.json();for(const gate of data.entrances){const label=document.createElement('span');label.textContent=gate.name;L.marker([gate.coordinates[1],gate.coordinates[0]],{icon:gateIcon,title:gate.name,alt:gate.name,interactive:false,zIndexOffset:1000}).addTo(entranceLayer).bindTooltip(label,{permanent:true,direction:'right',offset:[15,0],className:'entrance-label'});}}catch(e){status.textContent='출입구 표시 실패: '+e.message}})();
+function reset(){points=[];markers.clearLayers();if(routeLayer)map.removeLayer(routeLayer);status.textContent='출발점을 선택하세요.'}
+async function route(a,b){status.textContent='경로 계산 중…';const response=await fetch('/api/route?start='+a.join(',')+'&end='+b.join(','));const r=await response.json();if(!response.ok){status.textContent=r.error;return}if(routeLayer)map.removeLayer(routeLayer);routeLayer=L.polyline(r.coordinates.map(p=>[p[1],p[0]]),{color:'#7c3aed',weight:7}).addTo(map);status.textContent=`경로 ${r.distance_m}m · 예상 ${Math.max(1,Math.round(r.distance_m/75))}분 (분당 75m 가정) · 선택점에서 길까지 ${r.snap_m.join('m / ')}m. 거리는 보행로 구간만 포함.`;}
+function mark(p,label){L.circleMarker([p[1],p[0]],{radius:8,color:'#fff',weight:3,fillColor:label==='출발'?'#16a34a':'#e11d48',fillOpacity:1}).addTo(markers).bindTooltip(label,{permanent:true,className:'route-label'});}
+map.on('click',async e=>{if(points.length===2)reset();const p=[e.latlng.lng,e.latlng.lat];points.push(p);mark(p,points.length===1?'출발':'도착');if(points.length===1)status.textContent='도착점을 선택하세요.';else await route(points[0],points[1]);});
+document.querySelector('#reset').onclick=reset;
+document.querySelector('#demo').onclick=async()=>{reset();const a=[127.0549948,37.5835448],b=[127.0636248,37.5835229];points=[a,b];mark(a,'출발');mark(b,'도착');await route(a,b);};
+(async()=>{try{const d=await(await fetch('/campus.json')).json();const boundary=d.features[0];L.geoJSON(d,{filter:f=>f.properties.layer!=='boundary'&&f.properties.layer!=='path',style:{color:'#94a3b8',weight:1,fillColor:'#cbd5e1',fillOpacity:.6},onEachFeature:(f,l)=>{if(f.properties.name){const el=document.createElement('span');el.textContent=f.properties.name;l.bindTooltip(el)}}}).addTo(map);const outline=L.geoJSON(boundary,{style:{color:'#ef4444',weight:3,fillOpacity:.04}}).addTo(map);map.fitBounds(outline.getBounds().pad(.08));const paths=await(await fetch('/api/paths')).json();allPaths=paths.coordinates;L.geoJSON(paths,{style:{color:'#3497c4',weight:2}}).addTo(map);reset();}catch(e){status.textContent='지도 로딩 실패: '+e.message}})();
+</script></html>

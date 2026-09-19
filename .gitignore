@@ -1,0 +1,28 @@
+# Secrets (keep the configuration template)
+.env
+.env.*
+!.env.example
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Generated packaging output and temporary files
+build/
+dist/
+*.egg-info/
+tmp/
+*.log
+
+# Local editor / operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini

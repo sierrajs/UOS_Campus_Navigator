@@ -1,0 +1,27 @@
+{
+  "nodes": 654,
+  "segments": 715,
+  "components": 7,
+  "largest_component_nodes": 634,
+  "component_sizes": [
+    634,
+    5,
+    4,
+    3,
+    3,
+    3,
+    2
+  ],
+  "test_distances_m": [
+    881.2,
+    720.0,
+    414.7
+  ],
+  "join_method": "Exact coordinate and layer; no inferred gap bridging",
+  "limitations": [
+    "No entrance validation",
+    "Endpoints snap to existing vertices within 70m",
+    "No indoor routing",
+    "Walking access tags filtered; real-world availability unverified"
+  ]
+}

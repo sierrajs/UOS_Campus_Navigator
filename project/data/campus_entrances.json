@@ -1,0 +1,10 @@
+{
+  "coordinate_order": "longitude, latitude",
+  "source": "User-provided campus entrance coordinates",
+  "entrances": [
+    {"id": "future", "name": "미래문(쪽문)", "coordinates": [127.0563159, 37.5863823]},
+    {"id": "main", "name": "정문", "coordinates": [127.0553565, 37.5836081]},
+    {"id": "sky", "name": "하늘문(후문)", "coordinates": [127.0609575, 37.5852521]},
+    {"id": "ieum", "name": "이음문", "coordinates": [127.0590905, 37.5822587]}
+  ]
+}
