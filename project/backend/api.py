@@ -120,9 +120,10 @@ def search():
         invalid("type", "course, building, room 중 하나를 입력하세요.")
     query = text("q", 50)
     raw_limit = request.args.get("limit", "20")
-    if not re.fullmatch(r"[0-9]+", raw_limit) or not 1 <= int(raw_limit) <= 50:
+    significant_limit = raw_limit.lstrip("0")
+    if not re.fullmatch(r"[0-9]{1,2}", significant_limit) or not 1 <= int(significant_limit) <= 50:
         invalid("limit", "1~50 사이의 정수를 입력하세요.")
-    limit = int(raw_limit)
+    limit = int(significant_limit)
     needle = normalize_search_text(query)
     items = []
     if kind == "course":
@@ -178,7 +179,10 @@ def search():
 def sections():
     name = text("name", 100)
     year, term = active_term()
-    resolved = data().catalog.resolve(name) if data().catalog else []
+    # A selection from /search supplies the exact canonical spelling. Resolve
+    # aliases only when it isn't a canonical title, otherwise names differing
+    # only in whitespace/punctuation can leak unrelated sections into results.
+    resolved = [name] if name in data().course_rows else data().catalog.resolve(name) if data().catalog else []
     approved = None
     if not resolved:
         subjects, _ = wise().subjects(year, term, name)

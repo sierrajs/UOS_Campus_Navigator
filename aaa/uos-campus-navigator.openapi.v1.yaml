@@ -176,6 +176,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamError' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
 
   /courses/sections:
     get:
@@ -248,6 +249,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Building' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /buildings/{buildingId}:
     get:
@@ -267,6 +269,7 @@ paths:
               schema: { $ref: '#/components/schemas/Building' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /buildings/{buildingId}/entrances:
     get:
@@ -297,6 +300,7 @@ paths:
                     items: { $ref: '#/components/schemas/Entrance' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /buildings/{buildingId}/rooms:
     get:
@@ -328,6 +332,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamError' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
 
   /map/manifest:
     get:
@@ -375,6 +381,8 @@ paths:
           content:
             application/geo+json:
               schema: { $ref: '#/components/schemas/FeatureCollection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /map/graph:
     get:
@@ -414,6 +422,7 @@ paths:
                     geometry: { type: LineString, coordinates: [[127.0577545, 37.5843482], [127.0579695, 37.5846179]] }  # 실제로는 6개 좌표, 예시에서는 양 끝만 표기
         '304':
           description: 변경 없음
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /routes:
     post:
@@ -520,6 +529,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Kiosk' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /notices:
     get:
@@ -568,6 +579,7 @@ paths:
         '304':
           description: 변경 없음
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
 components:
   parameters:
