@@ -1,0 +1,118 @@
+"""Flask application factory. Run from the repository root with Flask CLI."""
+
+import math
+import os
+import re
+import time
+import uuid
+from collections import deque
+from pathlib import Path
+from threading import Lock
+
+from dotenv import dotenv_values
+from flask import Flask, g, request
+from werkzeug.exceptions import HTTPException
+
+from .data import CampusData
+from .errors import ApiError
+from .routing import Router
+from .wise import WiseService
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def create_app(config=None):
+    app = Flask(__name__, static_folder=None)
+    app.json.ensure_ascii = False
+    env = dotenv_values(ROOT / "project/.env", encoding="utf-8-sig", interpolate=False)
+
+    def setting(name, default):
+        return os.environ.get(name, env.get(name) or default)
+
+    app.config.from_mapping(
+        DATA_ROOT=ROOT, ACTIVE_YEAR=setting("ACTIVE_YEAR", "2026"),
+        ACTIVE_TERM=setting("ACTIVE_TERM", "20"), WISE_API_KEY=setting("apiKey", ""),
+        WISE_TIMEOUT_SECONDS=float(setting("WISE_TIMEOUT_SECONDS", "30")),
+        WISE_CACHE_TTL_SECONDS=float(setting("WISE_CACHE_TTL_SECONDS", "86400")),
+        RATE_LIMIT_PER_MINUTE=int(setting("RATE_LIMIT_PER_MINUTE", "120")),
+        MAX_CONTENT_LENGTH=65536,
+    )
+    if config:
+        app.config.update(config)
+    if not re.fullmatch(r"[0-9]{4}", app.config["ACTIVE_YEAR"]) or app.config["ACTIVE_TERM"] not in ("10", "20"):
+        raise ValueError("ACTIVE_YEAR must be four digits; ACTIVE_TERM must be 10 or 20")
+    for name in ("WISE_TIMEOUT_SECONDS", "WISE_CACHE_TTL_SECONDS"):
+        if not math.isfinite(app.config[name]) or app.config[name] <= 0:
+            raise ValueError(f"{name} must be a positive finite number")
+    if app.config["RATE_LIMIT_PER_MINUTE"] < 0:
+        raise ValueError("RATE_LIMIT_PER_MINUTE must be nonnegative")
+    campus = CampusData(app.config["DATA_ROOT"], app.config["ACTIVE_YEAR"], app.config["ACTIVE_TERM"])
+    app.extensions["campus"] = campus
+    app.extensions["router"] = Router(campus)
+    app.extensions["wise"] = WiseService(app.config["WISE_API_KEY"], app.config["WISE_TIMEOUT_SECONDS"],
+                                          app.config["WISE_CACHE_TTL_SECONDS"], app.config.get("WISE_CLIENT"))
+    limits, limits_lock = {}, Lock()
+
+    @app.before_request
+    def prepare_request():
+        g.request_id = uuid.uuid4().hex
+        limit = app.config["RATE_LIMIT_PER_MINUTE"]
+        if not limit or request.path == "/v1/health" or not request.path.startswith("/v1/"):
+            return
+        now = time.monotonic()
+        with limits_lock:
+            for address in list(limits):
+                q = limits[address]
+                while q and q[0] <= now - 60:
+                    q.popleft()
+                if not q:
+                    del limits[address]
+            q = limits.setdefault(request.remote_addr or "local", deque())
+            if len(q) >= limit:
+                raise ApiError(429, "RATE_LIMITED", "잠시 후 다시 시도해 주세요.")
+            q.append(now)
+
+    @app.after_request
+    def request_id_header(response):
+        response.headers["X-Request-Id"] = g.request_id
+        return response
+
+    @app.errorhandler(ApiError)
+    def api_error(exc):
+        titles = {400: "잘못된 요청", 404: "찾을 수 없음", 409: "지도 버전 불일치",
+                  422: "경로 안내 불가", 429: "요청이 너무 많음", 502: "학교 API 오류", 504: "학교 API 응답 지연"}
+        body = {"type": f"urn:uos-nav:problem:{exc.code.lower().replace('_', '-')}",
+                "title": titles.get(exc.status, "요청 처리 오류"), "status": exc.status,
+                "detail": exc.detail, "code": exc.code, "requestId": g.request_id,
+                "instance": request.path}
+        if exc.errors is not None:
+            body["errors"] = exc.errors
+        if exc.extra is not None:
+            body["extra"] = exc.extra
+        response = app.json.response(body)
+        response.status_code = exc.status
+        response.content_type = "application/problem+json"
+        response.headers["Cache-Control"] = "no-store"
+        if exc.status == 429:
+            response.headers["Retry-After"] = "60"
+        return response
+
+    @app.errorhandler(HTTPException)
+    def http_error(exc):
+        code = "NOT_FOUND" if exc.code == 404 else "INVALID_PARAMETER"
+        response = api_error(ApiError(exc.code, code, "요청 경로, 메서드와 입력 형식을 확인해 주세요."))
+        if exc.code == 405:
+            response.headers["Allow"] = ", ".join(exc.valid_methods or [])
+        return response
+
+    @app.errorhandler(Exception)
+    def unexpected_error(exc):
+        # Avoid tracebacks containing upstream request bodies or API keys.
+        app.logger.error("Unhandled %s requestId=%s", type(exc).__name__, g.request_id)
+        return api_error(ApiError(500, "INTERNAL_ERROR", "요청 처리 중 오류가 발생했습니다."))
+
+    from .api import api
+    app.register_blueprint(api, url_prefix="/v1")
+    from .documentation import register_documentation
+    register_documentation(app)
+    return app

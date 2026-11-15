@@ -1,0 +1,1318 @@
+openapi: 3.0.3
+info:
+  title: UOS Campus Navigator API
+  version: 1.0.0
+  description: |
+    서울시립대 캠퍼스 길안내 키오스크(라즈베리파이 + 모니터)의 프론트엔드와 백엔드 사이 API 계약입니다.
+
+    ## 역할 분담
+    - **백엔드**: WISE Open API 호출(API 키 보관)과 캐시, 교과목 카탈로그·줄임말·초성 검색,
+      건물 ID 매핑, 출입구·보행 그래프 관리, 경로 계산(다익스트라).
+    - **프론트엔드**: 검색 UI, Leaflet 지도 렌더링, 응답받은 경로를 선으로 그리기.
+      WISE API 키나 OSM 원본 데이터를 직접 다루지 않습니다.
+
+    ## 공통 규칙
+    - **좌표**
+      - 일반 필드(건물 중심, 출입구, 키오스크, 그래프 포인트)는 `{ "latitude": .., "longitude": .. }` 객체를 씁니다.
+      - GeoJSON 안의 좌표 배열만 표준대로 `[경도, 위도]` 순서입니다(RFC 7946, WGS84).
+    - **단위**: 거리 m, 시간 초, 날짜는 시간대 포함 ISO 8601.
+    - **학기**: 요청에는 학년도·학기를 넣지 않습니다. 백엔드가 서버 설정값(예: `ACTIVE_YEAR=2026`, `ACTIVE_TERM=20`)의
+      학기 하나만 서비스하며, 어느 학기 기준인지는 `GET /meta`의 `currentTerm`과 강의 응답의 `year`·`term`으로 알려 줍니다.
+      학기 코드는 WISE Open API 형식(1학기 `10`, 2학기 `20`)을 그대로 씁니다.
+    - **보행 그래프 ID**: 경로는 좌표가 아니라 그래프 ID로 주고받습니다.
+      - 포인트(`nodeId`): 갈림길·막다른 끝에 붙인 정수 번호 (예: `40`)
+      - 길(`edgeId`): 두 포인트를 잇는 길 하나 (예: `E055`). 같은 두 포인트를 잇는 길이 여럿일 수 있어 경로는 엣지 ID로 확정합니다.
+      - ID는 **`mapVersion` 안에서만 유효**합니다. 지도 데이터가 바뀌면 번호가 달라질 수 있으므로,
+        경로 요청에는 클라이언트가 가진 `mapVersion`을 함께 보내고 서버와 다르면 409를 받습니다.
+      - 좌표·선 모양은 `GET /map/graph`로 한 번 받아 두고, 경로 응답의 엣지 ID로 찾아 그립니다.
+    - **건물 식별자**: `buildingId`는 서울시립대 캠퍼스 건물 번호를 그대로 씁니다(예: 정보기술관 `"19"`).
+      WISE 시간표의 강의실 표기(`19-101`)와 같은 번호이며, 앞자리 0 없이 문자열로 주고받습니다.
+    - **오류**: 모든 오류는 `application/problem+json`(RFC 9457)입니다.
+      프론트엔드는 `code`로 분기하고, `detail`은 사용자에게 그대로 보여 줘도 되는 한국어 문장입니다.
+    - **버전 정책**: 경로의 `/v1`은 주요 버전입니다. 필드 추가는 호환 변경이고, 필드 삭제나 의미 변경은 새 주요 버전에서만 합니다.
+      프론트엔드는 모르는 필드와 모르는 enum 값을 무시해야 합니다.
+
+    ## 경로 안내의 현재 한계
+    - 출입구의 위치 검증(`verificationStatus`)과 개방 여부(`accessStatus`)는 별개입니다. 위치가 확인됐다고 문이 열려 있다는 뜻은 아닙니다.
+    - 계단 데이터가 부족하면 `avoidStairs`를 적용하지 않고, 그 사실을 응답 `preferences`에 명시합니다.
+    - 실내 경로는 지원하지 않습니다. 강의실 안내는 건물 출입구까지입니다.
+
+    지도 데이터 © OpenStreetMap contributors, ODbL.
+  license:
+    name: ODbL (map data)
+    url: https://www.openstreetmap.org/copyright
+
+servers:
+  - url: http://localhost:8000/v1
+    description: 로컬 개발
+  - url: http://{kioskHost}:8000/v1
+    description: 키오스크 내부망
+    variables:
+      kioskHost:
+        default: raspberrypi.local
+
+tags:
+  - name: meta
+    description: 서버 상태, 현재 학기, 데이터 버전
+  - name: search
+    description: 키오스크 단일 검색창용 통합 자동완성
+  - name: courses
+    description: 교과목 검색과 분반별 강의실 위치
+  - name: buildings
+    description: 건물·강의실·건물 출입구
+  - name: map
+    description: 지도 렌더링용 데이터와 버전 묶음
+  - name: routes
+    description: 보행 경로 계산
+  - name: kiosks
+    description: 키오스크 설치 위치(현재 위치 표시, 기본 출발지)
+  - name: notices
+    description: 키오스크 화면에 띄울 공지사항
+
+paths:
+  /health:
+    get:
+      tags: [meta]
+      operationId: getHealth
+      summary: 헬스 체크
+      responses:
+        '200':
+          description: 정상
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  wiseApiReachable:
+                    type: boolean
+                    description: 마지막 WISE API 호출 성공 여부
+              example: { status: ok, wiseApiReachable: true }
+
+  /meta:
+    get:
+      tags: [meta]
+      operationId: getMeta
+      summary: 현재 학기와 데이터 버전
+      description: 프론트엔드 초기 로딩 때 1회 호출합니다. 화면 하단의 출처·갱신일 표기에도 씁니다.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meta' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /search:
+    get:
+      tags: [search]
+      operationId: search
+      summary: 검색 (교과목명 / 건물명 / 강의실 중 하나를 지정)
+      description: |
+        검색창에서 타이핑할 때마다 호출합니다(프론트엔드에서 200~300ms 디바운스 권장).
+        프론트엔드가 검색 탭(교과목·건물·강의실)을 정하고 `type`으로 보냅니다. 응답 `items`의 형식은 `type`에 따라 다릅니다.
+
+        | `type` | 찾는 대상 | 검색어 예시 | 다음 호출 |
+        | --- | --- | --- | --- |
+        | `course` | 교과목명 (정식명·줄임말·초성) | `창의공학기초설계`, `창공기설`, `ㅊㅇㄱ` | `GET /courses/sections?name={name}` |
+        | `building` | 건물명·옛 이름·건물 번호 | `정보기술관`, `언무관`, `19` | `POST /routes` (도착 `building`) |
+        | `room` | 강의실 | `19-101`, `정보기술관 101`, `101` | `POST /routes` (도착 `building`, `room`) |
+
+        결과는 랭킹 순이며 최대 `limit`건입니다. 페이지 처리는 하지 않습니다.
+      parameters:
+        - name: type
+          in: query
+          required: true
+          description: 검색 대상
+          schema:
+            type: string
+            enum: [course, building, room]
+          example: course
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponse' }
+              examples:
+                course:
+                  summary: type=course&q=창공기설
+                  value:
+                    type: course
+                    query: 창공기설
+                    items:
+                      - type: course
+                        name: 창의공학기초설계
+                        aliases: [창공기설, ㅊㅇㄱㅎㄱㅊㅅㄱ]
+                        departments: [공과대학]
+                        sectionCount: 12
+                        matchType: alias_exact
+                building:
+                  summary: type=building&q=언무
+                  value:
+                    type: building
+                    query: 언무
+                    items:
+                      - type: building
+                        building: { id: '13', name: 시대인재관, routable: true }
+                        matchedAlias: 언무관
+                        matchType: alias_prefix
+                room:
+                  summary: type=room&q=19-101
+                  value:
+                    type: room
+                    query: 19-101
+                    items:
+                      - type: room
+                        building: { id: '19', name: 정보기술관, routable: true }
+                        room: '101'
+                        spaceName: 강의실
+                        matchType: exact
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /courses/sections:
+    get:
+      tags: [courses]
+      operationId: getCourseSections
+      summary: 교과목의 분반별 수업시간·강의실
+      description: |
+        `GET /search?type=course`에서 고른 정식 교과목명으로 분반, 교수, 수업시간, 건물·강의실을 조회합니다.
+        학기는 백엔드 설정 학기이며, 응답의 `year`·`term`으로 알려 줍니다.
+        백엔드는 WISE 시간표의 `CLASS_NM`에서 건물 번호(`buildingId`)·강의실을 파싱하고,
+        건물·강의실 API로 공간명을 보강합니다. WISE 응답은 백엔드에서 캐시하며 `cachedAt`으로 알려 줍니다.
+
+        교과목명이 한글이라 path 대신 query로 받습니다. 줄임말이 오면 백엔드가 해석해 `resolvedNames`에 담습니다.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: 교과목명 (정식명 권장, 줄임말 허용)
+          schema: { type: string, minLength: 1, maxLength: 100 }
+          example: 창의공학기초설계
+      responses:
+        '200':
+          description: OK (결과가 없으면 `sections`가 빈 배열)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [year, term, resolvedNames, sections]
+                properties:
+                  year: { $ref: '#/components/schemas/Year' }
+                  term: { $ref: '#/components/schemas/Term' }
+                  resolvedNames:
+                    type: array
+                    description: 실제 조회에 사용한 정식 교과목명
+                    items: { type: string }
+                  cachedAt:
+                    type: string
+                    format: date-time
+                    description: WISE 데이터를 마지막으로 받아온 시각
+                  sections:
+                    type: array
+                    items: { $ref: '#/components/schemas/CourseSection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /buildings:
+    get:
+      tags: [buildings]
+      operationId: listBuildings
+      summary: 건물 전체 목록
+      description: |
+        캠퍼스 건물 전체 목록(건물 번호 오름차순)입니다. 이름으로 찾을 때는 `GET /search?type=building`을 씁니다.
+        `includeGeometry=true`면 건물 외곽선(GeoJSON Polygon)을 포함합니다.
+      parameters:
+        - name: includeGeometry
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Building' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /buildings/{buildingId}:
+    get:
+      tags: [buildings]
+      operationId: getBuilding
+      summary: 건물 상세
+      parameters:
+        - $ref: '#/components/parameters/BuildingId'
+        - name: includeGeometry
+          in: query
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Building' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /buildings/{buildingId}/entrances:
+    get:
+      tags: [buildings]
+      operationId: listBuildingEntrances
+      summary: 건물 출입구와 통행 상태
+      description: |
+        건물 출입구 목록입니다. 경로 계산은 `accessStatus`가 `closed`가 아닌 출입구 중에서
+        도착지를 고릅니다. 필로티처럼 건물 외곽선과 실제 통행로가 다른 경우가 있어,
+        출입구는 건물 도형이 아니라 보행 그래프 노드(`connectedNodeId`)에 연결합니다.
+      parameters:
+        - $ref: '#/components/parameters/BuildingId'
+        - name: includeClosed
+          in: query
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: OK (출입구 데이터가 아직 없으면 빈 배열)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [building, items]
+                properties:
+                  building: { $ref: '#/components/schemas/BuildingRef' }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Entrance' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /buildings/{buildingId}/rooms:
+    get:
+      tags: [buildings]
+      operationId: listRooms
+      summary: 건물 내 강의실·공간 목록
+      description: WISE 건물·강의실 API 기반이며, 백엔드에서 캐시해 반환합니다.
+      parameters:
+        - $ref: '#/components/parameters/BuildingId'
+        - name: q
+          in: query
+          required: false
+          description: 호실 번호 또는 공간명 부분 검색
+          schema: { type: string, maxLength: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [building, items]
+                properties:
+                  building: { $ref: '#/components/schemas/BuildingRef' }
+                  cachedAt: { type: string, format: date-time }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Room' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /map/manifest:
+    get:
+      tags: [map]
+      operationId: getMapManifest
+      summary: 지도·보행 그래프 버전 묶음
+      description: |
+        현재 배포된 지도 데이터 버전과 파일 목록입니다. 키오스크는 부팅 때와 주기적으로 호출해
+        `mapVersion`이 바뀌었으면 묶음 전체를 받은 뒤 한 번에 교체합니다(일부만 바뀐 상태로 쓰지 않음).
+        네트워크가 끊기면 마지막으로 받은 묶음으로 지도를 표시합니다.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MapManifest' }
+        '304':
+          description: 변경 없음 (`If-None-Match`가 현재 버전과 같음)
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /map/buildings:
+    get:
+      tags: [map]
+      operationId: getBuildingLayer
+      summary: 건물 외곽선 레이어
+      description: |
+        지도에 면으로 그릴 건물 Polygon입니다. 캠퍼스 건물은 `properties.buildingId`가 있고,
+        주변 비교용 건물은 `null`입니다.
+      parameters:
+        - name: campusOnly
+          in: query
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: GeoJSON FeatureCollection
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/geo+json:
+              schema: { $ref: '#/components/schemas/FeatureCollection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /map/graph:
+    get:
+      tags: [map]
+      operationId: getWalkingGraph
+      summary: 번호 붙은 보행 그래프 (포인트·엣지)
+      description: |
+        경로 계산에 쓰는 보행 그래프 전체입니다. 프론트엔드는 이것을 한 번 받아 캐시해 두고,
+        경로 응답의 `edges[].id`로 선 모양(`geometry`)을 찾아 지도에 그립니다.
+        `mapVersion`이 바뀌면 다시 받아야 합니다(`GET /map/manifest` 또는 ETag로 확인).
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MapGraph' }
+              example:
+                mapVersion: '2026-10-16.1'
+                nodes:
+                  - { id: 40, kind: junction, degree: 4, latitude: 37.5843482, longitude: 127.0577545 }
+                  - { id: 41, kind: junction, degree: 3, latitude: 37.5846179, longitude: 127.0579695 }
+                edges:
+                  - id: E055
+                    from: 40
+                    to: 41
+                    distanceM: 42.6
+                    timeSec: 34
+                    timeSource: estimated
+                    hasStairs: null
+                    geometry: { type: LineString, coordinates: [[127.0577545, 37.5843482], [127.0579695, 37.5846179]] }  # 실제로는 6개 좌표, 예시에서는 양 끝만 표기
+        '304':
+          description: 변경 없음
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /routes:
+    post:
+      tags: [routes]
+      operationId: createRoute
+      summary: 보행 경로 계산
+      description: |
+        출발지와 도착지 사이 보행 경로를 그래프 ID로 계산합니다.
+        출발/도착은 포인트 번호, 건물, 키오스크 중 하나로 지정하며 좌표는 받지 않습니다.
+
+        - 건물 도착: 그 건물의 `routingNodeIds` 중 가장 가까운(닫히지 않은) 포인트로 안내합니다.
+        - 키오스크 출발: 키오스크에 등록된 `nodeId`에서 출발합니다.
+        - 응답의 `edges`는 이동 순서대로 정렬되며, 각 엣지의 `from`→`to`는 실제 이동 방향입니다
+          (그래프 엣지의 저장 방향과 반대일 수 있음).
+        - 일반적인 키오스크 흐름: `origin = {kind: kiosk}`, `destination = {kind: building}`
+          (강의 조회 결과의 `meetings[].building.id` 사용).
+
+        요청의 `mapVersion`이 서버의 현재 버전과 다르면 계산하지 않고 409를 돌려줍니다.
+        프론트엔드는 그때 `GET /map/graph`를 다시 받은 뒤 재요청합니다.
+      parameters:
+        - name: includeGeometry
+          in: query
+          description: true면 경로 전체 선 좌표(GeoJSON)를 응답에 포함합니다. 그래프를 캐시하지 않은 클라이언트용입니다.
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteRequest' }
+            examples:
+              kioskToBuilding:
+                summary: 키오스크 → 건물
+                value:
+                  mapVersion: '2026-10-16.1'
+                  origin: { kind: kiosk, kioskId: kiosk-01 }
+                  destination: { kind: building, buildingId: '19' }
+                  preferences: { avoidStairs: true }
+              nodeToNode:
+                summary: 포인트 번호 → 포인트 번호
+                value:
+                  mapVersion: '2026-10-16.1'
+                  origin: { kind: node, nodeId: 38 }
+                  destination: { kind: node, nodeId: 44 }
+      responses:
+        '200':
+          description: 경로 계산 성공
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+              example:
+                mapVersion: '2026-10-16.1'
+                origin: { kind: node, label: 38번 포인트, nodeId: 38 }
+                destination: { kind: node, label: 44번 포인트, nodeId: 44 }
+                nodeIds: [38, 40, 41, 44]
+                edges:
+                  - { id: E054, from: 38, to: 40, distanceM: 51.0, timeSec: 41, timeSource: estimated }
+                  - { id: E055, from: 40, to: 41, distanceM: 42.6, timeSec: 34, timeSource: estimated }
+                  - { id: E058, from: 41, to: 44, distanceM: 41.4, timeSec: 33, timeSource: estimated }
+                distanceM: 135.0
+                estimatedDurationSec: 108
+                timeSourceSummary: estimated
+                preferences:
+                  avoidStairs: { requested: false, applied: false, reason: null }
+                warnings: []
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MapVersionMismatch' }
+        '422':
+          description: |
+            경로를 만들 수 없음. `code`로 원인을 구분합니다.
+            - `ROUTE_NOT_FOUND`: 두 포인트가 그래프에서 서로 연결되어 있지 않음
+            - `DESTINATION_CLOSED`: 도착 건물의 연결 포인트가 모두 폐쇄 상태
+            - `NO_ROUTING_NODE`: 건물·키오스크에 연결된 포인트가 아직 등록되지 않음
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://uos-nav.example/problems/route-not-found
+                title: 경로 없음
+                status: 422
+                detail: 두 지점을 잇는 길을 찾지 못했습니다.
+                code: ROUTE_NOT_FOUND
+                requestId: 01HZX3K9Q2V7
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /kiosks/{kioskId}:
+    get:
+      tags: [kiosks]
+      operationId: getKiosk
+      summary: 키오스크 설치 정보
+      description: |
+        키오스크가 부팅할 때 자기 ID로 호출해 "현재 위치" 마커와 기본 출발 포인트(`nodeId`)를 설정합니다.
+        키오스크는 고정 설치를 전제로 하며 GPS·위치 갱신 API는 두지 않습니다.
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9-]{1,40}$' }
+          example: kiosk-01
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Kiosk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /notices:
+    get:
+      tags: [notices]
+      operationId: listNotices
+      summary: 현재 게시 중인 공지사항
+      description: |
+        지금 게시 기간(`startsAt` ~ `endsAt`) 안에 있는 공지만 돌려줍니다.
+        정렬은 `startsAt` 최신순입니다.
+        키오스크는 부팅 때와 주기적으로 호출하며, `ETag`로 바뀌었는지 확인할 수 있습니다.
+      parameters:
+        - name: kioskId
+          in: query
+          required: false
+          description: 지정하면 전체 공지와 그 키오스크 대상 공지를 함께 돌려줍니다. 생략하면 전체 공지만 돌려줍니다.
+          schema: { type: string, pattern: '^[a-z0-9-]{1,40}$' }
+          example: kiosk-01
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK (게시 중인 공지가 없으면 빈 배열)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notice' }
+              example:
+                items:
+                  - id: n-20261016-01
+                    title: 정보기술관 북쪽 입구 공사
+                    body: 10월 20일부터 31일까지 북쪽 입구가 닫힙니다. 남쪽 입구를 이용해 주세요.
+                    startsAt: '2026-10-16T09:00:00+09:00'
+                    endsAt: '2026-10-31T18:00:00+09:00'
+                    relatedBuildingIds: ['19']
+                    kioskIds: []
+                    updatedAt: '2026-10-16T08:30:00+09:00'
+        '304':
+          description: 변경 없음
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+components:
+  parameters:
+    Query:
+      name: q
+      in: query
+      required: true
+      description: 검색어. 공백·대소문자를 무시하며 한글 초성 입력을 허용합니다.
+      schema: { type: string, minLength: 1, maxLength: 50 }
+      example: 창공기설
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    BuildingId:
+      name: buildingId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/BuildingId' }
+
+  headers:
+    ETag:
+      description: 데이터 버전. `If-None-Match`로 보내면 변경이 없을 때 304를 받습니다.
+      schema: { type: string }
+    RetryAfter:
+      description: 다시 시도하기까지 기다릴 초
+      schema: { type: integer }
+
+  responses:
+    BadRequest:
+      description: 잘못된 요청 파라미터
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://uos-nav.example/problems/invalid-parameter
+            title: 잘못된 요청
+            status: 400
+            detail: 학년도는 네 자리 숫자로 입력해 주세요.
+            code: INVALID_PARAMETER
+            requestId: 01HZX3K9Q2V7
+            errors: [{ field: year, message: 네 자리 숫자여야 합니다. }]
+    NotFound:
+      description: 대상을 찾을 수 없음
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://uos-nav.example/problems/not-found
+            title: 찾을 수 없음
+            status: 404
+            detail: 해당 건물을 찾을 수 없습니다.
+            code: NOT_FOUND
+            requestId: 01HZX3K9Q2V7
+    TooManyRequests:
+      description: 호출 제한 초과
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://uos-nav.example/problems/rate-limited
+            title: 요청이 너무 많음
+            status: 429
+            detail: 잠시 후 다시 시도해 주세요.
+            code: RATE_LIMITED
+            requestId: 01HZX3K9Q2V7
+    MapVersionMismatch:
+      description: 요청의 지도 버전이 서버의 현재 버전과 다름. `extra.currentMapVersion`으로 새 버전을 알려 줍니다.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://uos-nav.example/problems/map-version-mismatch
+            title: 지도 버전 불일치
+            status: 409
+            detail: 지도 데이터가 갱신되었습니다. 새 지도를 받은 뒤 다시 시도해 주세요.
+            code: MAP_VERSION_MISMATCH
+            requestId: 01HZX3K9Q2V7
+            extra: { requestedMapVersion: '2026-09-16.1', currentMapVersion: '2026-10-16.1' }
+    UpstreamError:
+      description: 학교 WISE API 오류
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://uos-nav.example/problems/upstream-error
+            title: 학교 API 오류
+            status: 502
+            detail: 학교 API가 HTTP 500 오류를 반환했습니다.
+            code: UPSTREAM_ERROR
+            requestId: 01HZX3K9Q2V7
+    UpstreamTimeout:
+      description: 학교 WISE API 응답 지연
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://uos-nav.example/problems/upstream-timeout
+            title: 학교 API 응답 지연
+            status: 504
+            detail: 학교 API 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.
+            code: UPSTREAM_TIMEOUT
+            requestId: 01HZX3K9Q2V7
+
+  schemas:
+    Year:
+      type: string
+      pattern: '^\d{4}$'
+      example: '2026'
+    Term:
+      type: string
+      enum: ['10', '20']
+      description: '10 = 1학기, 20 = 2학기'
+      example: '20'
+    BuildingId:
+      type: string
+      pattern: '^[1-9][0-9]{0,2}$'
+      description: 서울시립대 캠퍼스 건물 번호 (WISE 시간표 CLASS_NM의 번호와 같음, 앞자리 0 없음)
+      example: '19'
+
+    MapVersion:
+      type: string
+      description: 지도·보행 그래프 데이터 버전. 포인트·엣지 ID는 이 버전 안에서만 유효합니다.
+      example: '2026-10-16.1'
+    NodeId:
+      type: integer
+      minimum: 1
+      description: 보행 그래프 포인트 번호 (갈림길·막다른 끝)
+      example: 40
+    EdgeId:
+      type: string
+      pattern: '^E[0-9]{3,}$'
+      description: 보행 그래프 엣지(길) 번호
+      example: E055
+
+    LatLng:
+      type: object
+      description: 일반 좌표 (WGS84)
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90, example: 37.583069 }
+        longitude: { type: number, minimum: -180, maximum: 180, example: 127.059171 }
+
+    GeoJsonPosition:
+      type: array
+      description: GeoJSON 좌표 `[경도, 위도]`
+      items: { type: number }
+      minItems: 2
+      maxItems: 2
+      example: [127.059171, 37.583069]
+    LineString:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [LineString]
+        coordinates:
+          type: array
+          minItems: 2
+          items: { $ref: '#/components/schemas/GeoJsonPosition' }
+    Polygon:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [Polygon]
+        coordinates:
+          type: array
+          items:
+            type: array
+            minItems: 4
+            items: { $ref: '#/components/schemas/GeoJsonPosition' }
+    Feature:
+      type: object
+      required: [type, geometry, properties]
+      properties:
+        type:
+          type: string
+          enum: [Feature]
+        id: { type: string, description: 'OSM ID (예: way/627291866)' }
+        geometry:
+          oneOf:
+            - $ref: '#/components/schemas/Polygon'
+            - $ref: '#/components/schemas/LineString'
+        properties:
+          type: object
+          additionalProperties: true
+          properties:
+            name: { type: string, nullable: true }
+            buildingId: { type: string, nullable: true }
+    FeatureCollection:
+      type: object
+      required: [type, features]
+      properties:
+        type:
+          type: string
+          enum: [FeatureCollection]
+        mapVersion: { $ref: '#/components/schemas/MapVersion' }
+        attribution: { type: string, example: © OpenStreetMap contributors }
+        features:
+          type: array
+          items: { $ref: '#/components/schemas/Feature' }
+
+    Meta:
+      type: object
+      required: [currentTerm, catalog, mapVersion]
+      properties:
+        currentTerm:
+          type: object
+          required: [year, term]
+          properties:
+            year: { $ref: '#/components/schemas/Year' }
+            term: { $ref: '#/components/schemas/Term' }
+        catalog:
+          type: object
+          description: 로컬 교과목 카탈로그 정보
+          properties:
+            year: { $ref: '#/components/schemas/Year' }
+            term: { $ref: '#/components/schemas/Term' }
+            courseCount: { type: integer, example: 1703 }
+            offeringCount: { type: integer, example: 3024 }
+            generatedAt: { type: string, format: date-time }
+        mapVersion: { $ref: '#/components/schemas/MapVersion' }
+
+    MapManifest:
+      type: object
+      required: [mapVersion, generatedAt, files]
+      properties:
+        mapVersion: { $ref: '#/components/schemas/MapVersion' }
+        generatedAt: { type: string, format: date-time }
+        attribution: { type: string, example: © OpenStreetMap contributors }
+        license: { type: string, example: https://www.openstreetmap.org/copyright }
+        bbox:
+          type: array
+          description: '캠퍼스 범위 [서, 남, 동, 북]. 처음 화면을 캠퍼스에 맞출 때 씁니다.'
+          items: { type: number }
+          minItems: 4
+          maxItems: 4
+        files:
+          type: array
+          description: 같은 버전으로 묶인 파일들. 전부 받은 뒤 한 번에 교체합니다.
+          items:
+            type: object
+            required: [name, url, sha256, sizeBytes]
+            properties:
+              name:
+                type: string
+                enum: [buildings, graph]
+              url: { type: string, format: uri }
+              contentType: { type: string, example: application/geo+json }
+              sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+              sizeBytes: { type: integer, minimum: 0 }
+
+    GraphNode:
+      type: object
+      required: [id, kind, degree, latitude, longitude]
+      properties:
+        id: { $ref: '#/components/schemas/NodeId' }
+        kind:
+          type: string
+          enum: [junction, dead_end]
+          description: junction = 세 갈래 이상 갈림길, dead_end = 막다른 끝
+        degree: { type: integer, minimum: 1, description: 연결된 엣지 수 }
+        latitude: { type: number }
+        longitude: { type: number }
+        name: { type: string, nullable: true, description: '사람이 붙인 이름 (예: 중앙도서관 앞)' }
+    GraphEdge:
+      type: object
+      description: 두 포인트를 잇는 길 하나. 양방향 통행을 전제로 하며 `from` < `to`로 저장합니다.
+      required: [id, from, to, distanceM, timeSec, timeSource, geometry]
+      properties:
+        id: { $ref: '#/components/schemas/EdgeId' }
+        from: { $ref: '#/components/schemas/NodeId' }
+        to: { $ref: '#/components/schemas/NodeId' }
+        distanceM: { type: number, description: 선 모양을 따라 잰 길이, example: 42.6 }
+        timeSec:
+          type: integer
+          description: 이동 시간. 실측값이 없으면 distanceM ÷ 분당 75m로 추정
+          example: 34
+        timeSource:
+          type: string
+          enum: [measured, estimated]
+        hasStairs:
+          type: boolean
+          nullable: true
+          description: 계단 포함 여부. null = 아직 확인 안 됨
+        accessStatus:
+          type: string
+          enum: [open, closed, unknown]
+          default: unknown
+        geometry:
+          allOf:
+            - $ref: '#/components/schemas/LineString'
+          description: '`from`에서 `to` 방향의 선 모양 좌표 (GeoJSON [경도, 위도])'
+    MapGraph:
+      type: object
+      required: [mapVersion, nodes, edges]
+      properties:
+        mapVersion: { $ref: '#/components/schemas/MapVersion' }
+        generatedAt: { type: string, format: date-time }
+        nodes:
+          type: array
+          items: { $ref: '#/components/schemas/GraphNode' }
+        edges:
+          type: array
+          items: { $ref: '#/components/schemas/GraphEdge' }
+
+    SearchResponse:
+      type: object
+      required: [type, query, items]
+      properties:
+        type:
+          type: string
+          enum: [course, building, room]
+          description: 요청한 검색 대상 (그대로 돌려줌)
+        query: { type: string }
+        items:
+          type: array
+          description: '`type`과 같은 종류의 항목만 들어 있습니다.'
+          items: { $ref: '#/components/schemas/SearchItem' }
+    SearchItem:
+      oneOf:
+        - $ref: '#/components/schemas/CourseSearchItem'
+        - $ref: '#/components/schemas/BuildingSearchItem'
+        - $ref: '#/components/schemas/RoomSearchItem'
+      discriminator:
+        propertyName: type
+        mapping:
+          course: '#/components/schemas/CourseSearchItem'
+          building: '#/components/schemas/BuildingSearchItem'
+          room: '#/components/schemas/RoomSearchItem'
+    CourseSearchItem:
+      type: object
+      required: [type, name, aliases, matchType]
+      properties:
+        type:
+          type: string
+          enum: [course]
+        name:
+          type: string
+          description: 정식 교과목명. `GET /courses/sections?name=`에 그대로 넣습니다.
+          example: 창의공학기초설계
+        aliases:
+          type: array
+          description: 자동 생성 줄임말·초성 (공식 명칭 아님)
+          items: { type: string }
+        departments:
+          type: array
+          items: { type: string }
+        sectionCount: { type: integer, minimum: 0 }
+        matchType:
+          type: string
+          enum: [exact, alias_exact, name_prefix, name_contains, alias_prefix, alias_contains, subsequence]
+    BuildingSearchItem:
+      type: object
+      required: [type, building, matchType]
+      properties:
+        type:
+          type: string
+          enum: [building]
+        building: { $ref: '#/components/schemas/BuildingRef' }
+        matchedAlias:
+          type: string
+          nullable: true
+          description: '옛 이름 등 별칭으로 찾았을 때 그 별칭 (예: 언무관 → 시대인재관)'
+        matchType:
+          type: string
+          enum: [exact, name_prefix, name_contains, alias_exact, alias_prefix, building_number]
+    RoomSearchItem:
+      type: object
+      required: [type, building, room, matchType]
+      properties:
+        type:
+          type: string
+          enum: [room]
+        building: { $ref: '#/components/schemas/BuildingRef' }
+        room: { type: string, description: 호실, example: '101' }
+        spaceName: { type: string, nullable: true, description: 공간명 (WISE SPCE_NM) }
+        matchType:
+          type: string
+          enum: [exact, room_prefix, space_name]
+
+    CourseSection:
+      type: object
+      description: 분반 1개. 한 분반이 여러 요일·강의실에서 수업할 수 있어 `meetings`는 배열입니다.
+      required: [subjectNo, section, subjectName, meetings]
+      properties:
+        subjectNo: { type: string, description: WISE SUBJECT_NO }
+        section: { type: string, description: 분반 번호 (WISE DVCL_NO), example: '01' }
+        subjectName: { type: string }
+        department: { type: string, description: 개설학과 (SUB_DEPT) }
+        professor: { type: string, description: 담당교수 (PROF_KOR_NM) }
+        meetings:
+          type: array
+          items: { $ref: '#/components/schemas/Meeting' }
+    Meeting:
+      type: object
+      required: [schedule, building, room]
+      properties:
+        schedule:
+          type: string
+          description: WISE CLASS_NM 원문의 시간 표기
+          example: 화[3,4]
+        day:
+          type: string
+          enum: [월, 화, 수, 목, 금, 토, 일]
+        periods:
+          type: array
+          description: 교시 목록. 원문 파싱에 실패하면 생략
+          items: { type: integer, minimum: 0 }
+          example: [3, 4]
+        building: { $ref: '#/components/schemas/BuildingRef' }
+        room: { type: string, description: 호실 (CLASS_NM 기준), example: '101' }
+        spaceName: { type: string, nullable: true, description: 공간명 (ApiBldg SPCE_NM) }
+        roomCode: { type: string, nullable: true, description: 학교 내부 강의실 코드 (ApiBldg ROOM_CD) }
+
+    BuildingRef:
+      type: object
+      required: [id, name, routable]
+      properties:
+        id: { $ref: '#/components/schemas/BuildingId' }
+        name:
+          type: string
+          description: 건물명. 백엔드가 이름을 모르는 번호면 "미확인 건물"
+          example: 정보기술관
+        routable:
+          type: boolean
+          description: 경로 안내가 가능한 건물인지. false면 길안내 버튼을 비활성화합니다.
+    Building:
+      allOf:
+        - $ref: '#/components/schemas/BuildingRef'
+        - type: object
+          required: [center]
+          properties:
+            wiseName:
+              type: string
+              nullable: true
+              description: WISE 건물·강의실 API의 BUILDING_NM (API 간 조인 키)
+              example: 정보기술관
+            osmId: { type: string, nullable: true, example: way/989256435 }
+            aliases:
+              type: array
+              description: 옛 이름·OSM 표기 (예 시대인재관 ↔ 언무관, 창의혁신관 ↔ 제2공학관)
+              items: { type: string }
+            center:
+              allOf:
+                - $ref: '#/components/schemas/LatLng'
+              description: 마커·라벨 표시 위치
+            entranceCount:
+              type: integer
+              minimum: 0
+              description: 등록된 출입구 수
+            routingNodeIds:
+              type: array
+              description: 이 건물로 안내할 때 도착점으로 쓰는 포인트 번호들 (출입구에 연결된 포인트). 비어 있으면 경로 안내 불가
+              items: { $ref: '#/components/schemas/NodeId' }
+              example: [120, 121]
+            geometry:
+              allOf:
+                - $ref: '#/components/schemas/Polygon'
+              description: '`includeGeometry=true`일 때만 포함'
+    Room:
+      type: object
+      required: [room]
+      properties:
+        room: { type: string, description: 호실 (ROOM_NM), example: '101' }
+        spaceName: { type: string, nullable: true, description: SPCE_NM }
+        roomCode: { type: string, nullable: true, description: ROOM_CD }
+
+    Entrance:
+      type: object
+      description: 건물 출입구. 위치 검증과 개방 여부는 별개 상태입니다.
+      required: [id, name, buildingId, location, positionSource, verificationStatus, accessStatus, updatedAt]
+      properties:
+        id: { type: string, example: 19-north }
+        name: { type: string, example: 정보기술관 북쪽 입구 }
+        buildingId:
+          type: string
+          description: 소속 건물
+        location: { $ref: '#/components/schemas/LatLng' }
+        positionSource:
+          type: string
+          enum: [osm, field_survey, floor_plan, user_provided]
+          description: 위치 좌표의 출처
+        verificationStatus:
+          type: string
+          enum: [unverified, field_verified]
+          description: 좌표가 현장에서 확인됐는지
+        accessStatus:
+          type: string
+          enum: [open, closed, restricted, unknown]
+          description: 현재 통행 가능 여부. restricted = 시간·출입증 제한
+        accessNote:
+          type: string
+          nullable: true
+          example: 평일 08:00~22:00 개방
+        connectedNodeId:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: 연결된 보행 그래프 포인트 번호. null이면 경로 계산에 쓰이지 않습니다.
+        updatedAt: { type: string, format: date-time }
+
+    Kiosk:
+      type: object
+      required: [id, name, location, nodeId]
+      properties:
+        id: { type: string, example: kiosk-01 }
+        name: { type: string, example: 학생회관 앞 안내 키오스크 }
+        location:
+          allOf:
+            - $ref: '#/components/schemas/LatLng'
+          description: 지도에 "현재 위치" 마커를 찍는 위치 (경로 계산에는 쓰지 않음)
+        nodeId:
+          allOf:
+            - $ref: '#/components/schemas/NodeId'
+          description: 경로 출발점으로 쓰는 포인트 번호
+        mapBearing:
+          type: number
+          minimum: 0
+          maximum: 360
+          default: 0
+          description: 화면 위쪽이 가리키는 방위(도). 키오스크 방향에 맞춰 지도를 회전할 때 씁니다.
+        defaultZoom: { type: integer, default: 17 }
+
+    Waypoint:
+      description: 출발지/도착지 지정 방법 (좌표는 받지 않음)
+      oneOf:
+        - $ref: '#/components/schemas/NodeWaypoint'
+        - $ref: '#/components/schemas/BuildingWaypoint'
+        - $ref: '#/components/schemas/KioskWaypoint'
+      discriminator:
+        propertyName: kind
+        mapping:
+          node: '#/components/schemas/NodeWaypoint'
+          building: '#/components/schemas/BuildingWaypoint'
+          kiosk: '#/components/schemas/KioskWaypoint'
+    NodeWaypoint:
+      type: object
+      required: [kind, nodeId]
+      properties:
+        kind:
+          type: string
+          enum: [node]
+        nodeId: { $ref: '#/components/schemas/NodeId' }
+    BuildingWaypoint:
+      type: object
+      required: [kind, buildingId]
+      properties:
+        kind:
+          type: string
+          enum: [building]
+        buildingId: { $ref: '#/components/schemas/BuildingId' }
+        room:
+          type: string
+          description: 표시용. 실내 경로는 없으므로 경로는 건물의 연결 포인트까지 계산합니다.
+    KioskWaypoint:
+      type: object
+      required: [kind, kioskId]
+      properties:
+        kind:
+          type: string
+          enum: [kiosk]
+        kioskId: { type: string, example: kiosk-01 }
+
+    RouteRequest:
+      type: object
+      required: [mapVersion, origin, destination]
+      properties:
+        mapVersion:
+          allOf:
+            - $ref: '#/components/schemas/MapVersion'
+          description: 클라이언트가 캐시한 그래프의 버전. 서버와 다르면 409
+        origin: { $ref: '#/components/schemas/Waypoint' }
+        destination: { $ref: '#/components/schemas/Waypoint' }
+        preferences:
+          type: object
+          properties:
+            avoidStairs:
+              type: boolean
+              default: false
+              description: 계단 회피. `hasStairs`가 확인되지 않은 엣지가 경로에 있으면 적용하지 않고 응답 `preferences.avoidStairs.applied = false`로 알립니다.
+
+    ResolvedWaypoint:
+      type: object
+      required: [kind, label, nodeId]
+      properties:
+        kind:
+          type: string
+          enum: [node, building, kiosk]
+        label: { type: string, description: '화면 표시명 (예: 정보기술관, 현재 위치)' }
+        nodeId:
+          allOf:
+            - $ref: '#/components/schemas/NodeId'
+          description: 실제 경로가 시작/끝나는 포인트
+        buildingId: { type: string, nullable: true }
+        entranceId:
+          type: string
+          nullable: true
+          description: 건물 도착일 때 선택된 건물 출입구
+
+    RouteEdge:
+      type: object
+      description: 경로를 이루는 엣지 하나. `from`→`to`는 실제 이동 방향
+      required: [id, from, to, distanceM, timeSec, timeSource]
+      properties:
+        id: { $ref: '#/components/schemas/EdgeId' }
+        from: { $ref: '#/components/schemas/NodeId' }
+        to: { $ref: '#/components/schemas/NodeId' }
+        distanceM: { type: number }
+        timeSec: { type: integer }
+        timeSource:
+          type: string
+          enum: [measured, estimated]
+
+    Route:
+      type: object
+      required: [mapVersion, origin, destination, nodeIds, edges, distanceM, estimatedDurationSec, preferences, warnings]
+      properties:
+        mapVersion: { $ref: '#/components/schemas/MapVersion' }
+        origin: { $ref: '#/components/schemas/ResolvedWaypoint' }
+        destination: { $ref: '#/components/schemas/ResolvedWaypoint' }
+        nodeIds:
+          type: array
+          description: 지나는 포인트 번호 (출발 → 도착 순서)
+          items: { $ref: '#/components/schemas/NodeId' }
+          example: [38, 40, 41, 44]
+        edges:
+          type: array
+          description: 지나는 엣지 (이동 순서). 같은 두 포인트를 잇는 길이 여럿일 때 어느 길인지는 이것으로 확정됩니다.
+          items: { $ref: '#/components/schemas/RouteEdge' }
+        distanceM: { type: number, description: edges의 distanceM 합, example: 135.0 }
+        estimatedDurationSec: { type: integer, description: edges의 timeSec 합, example: 108 }
+        timeSourceSummary:
+          type: string
+          enum: [measured, partially_measured, estimated]
+          description: 경로상 엣지 시간이 모두 실측인지, 일부만인지, 모두 추정인지
+        destinationEntranceId:
+          type: string
+          nullable: true
+          description: 도착지로 선택된 출입구. 출입구 데이터가 없으면 null
+        geometry:
+          allOf:
+            - $ref: '#/components/schemas/LineString'
+          description: '`includeGeometry=true`일 때만 포함. 경로 전체를 이은 선 (GeoJSON [경도, 위도])'
+        preferences:
+          type: object
+          description: 요청 옵션이 실제로 적용됐는지
+          required: [avoidStairs]
+          properties:
+            avoidStairs:
+              type: object
+              required: [requested, applied]
+              properties:
+                requested: { type: boolean }
+                applied: { type: boolean }
+                reason:
+                  type: string
+                  nullable: true
+                  enum: [STAIRS_DATA_INCOMPLETE, NO_STAIR_FREE_ROUTE, null]
+        warnings:
+          type: array
+          description: 화면에 안내 문구로 보여 줄 수 있는 주의사항 코드
+          items:
+            type: string
+            enum:
+              - MAY_INCLUDE_STAIRS
+              - BUILDING_ENTRANCE_UNKNOWN
+              - ENTRANCE_POSITION_UNVERIFIED
+              - ACCESS_STATUS_UNKNOWN
+
+    Notice:
+      type: object
+      required: [id, title, startsAt, updatedAt]
+      properties:
+        id: { type: string, example: n-20261016-01 }
+        title: { type: string, maxLength: 60, description: 한 줄 제목 }
+        body: { type: string, nullable: true, maxLength: 500, description: 본문 (줄바꿈은 \n) }
+        startsAt: { type: string, format: date-time, description: 게시 시작 }
+        endsAt: { type: string, format: date-time, nullable: true, description: 게시 종료. null이면 내릴 때까지 게시 }
+        relatedBuildingIds:
+          type: array
+          description: 관련 건물. 프론트가 지도에서 그 건물을 표시하거나 길안내 화면에 함께 보여 줄 때 씁니다.
+          items: { $ref: '#/components/schemas/BuildingId' }
+        kioskIds:
+          type: array
+          description: 대상 키오스크. 빈 배열이면 모든 키오스크 대상
+          items: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details + 확장 필드(`code`, `requestId`)
+      required: [type, title, status, code, requestId]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: 문제 유형 URI (문서 페이지)
+        title: { type: string, description: 문제 유형의 짧은 제목 }
+        status: { type: integer, description: HTTP 상태 코드 }
+        detail: { type: string, description: 사용자에게 그대로 보여 줄 수 있는 한국어 메시지 }
+        instance: { type: string, description: 문제가 발생한 요청 경로 }
+        code:
+          type: string
+          enum:
+            - INVALID_PARAMETER
+            - NOT_FOUND
+            - MAP_VERSION_MISMATCH
+            - NO_ROUTING_NODE
+            - ROUTE_NOT_FOUND
+            - DESTINATION_CLOSED
+            - RATE_LIMITED
+            - UPSTREAM_ERROR
+            - UPSTREAM_TIMEOUT
+            - INTERNAL_ERROR
+        requestId:
+          type: string
+          description: 서버 로그 추적용 ID. 응답 헤더 `X-Request-Id`와 같습니다.
+        errors:
+          type: array
+          description: 필드별 검증 오류 (400일 때)
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+        extra:
+          type: object
+          additionalProperties: true
+          description: 디버그용 부가 정보

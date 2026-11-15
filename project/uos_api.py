@@ -138,6 +138,16 @@ def _room_index(rows: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, A
     return index
 
 
+def _response_rows(data: Any, key: str) -> list[dict[str, Any]]:
+    """Do not mistake an upstream JSON error object for an empty success."""
+    if not isinstance(data, dict) or not isinstance(data.get(key), list):
+        raise UosApiError("학교 API 응답 형식이 올바르지 않습니다.")
+    rows = data[key]
+    if any(not isinstance(row, dict) for row in rows):
+        raise UosApiError("학교 API 응답 형식이 올바르지 않습니다.")
+    return rows
+
+
 class UosApiClient:
     def __init__(self, api_key: str, timeout: int = 45):
         self.api_key = api_key
@@ -154,7 +164,7 @@ class UosApiClient:
             },
             self.timeout,
         )
-        return list(data.get("subjectList") or [])
+        return _response_rows(data, "subjectList")
 
     def _timetable_rows(self, year: str, term: str) -> list[dict[str, Any]]:
         data = _post_json(
@@ -162,7 +172,7 @@ class UosApiClient:
             {"apiKey": self.api_key, "year": year, "term": term},
             self.timeout,
         )
-        return list(data.get("INFO") or [])
+        return _response_rows(data, "INFO")
 
     def timetable_rows(self, year: str, term: str) -> list[dict[str, Any]]:
         """Public read-only access used to refresh the offline course catalog."""
@@ -170,7 +180,7 @@ class UosApiClient:
 
     def _building_rows(self) -> list[dict[str, Any]]:
         data = _post_json(BUILDING_URL, {"apiKey": self.api_key}, self.timeout)
-        return list(data.get("INFO") or [])
+        return _response_rows(data, "INFO")
 
     def search_locations(self, year: str, term: str, subject_name: str) -> list[CourseLocation]:
         subject_name = subject_name.strip()

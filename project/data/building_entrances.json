@@ -1,0 +1,38 @@
+{
+  "coordinate_order": "longitude, latitude",
+  "building": {
+    "name": "정보기술관",
+    "campus_number": "20",
+    "osm_id": "way/989256435",
+    "floor": "1"
+  },
+  "source": "IMG_5614.JPEG 1층 대피도와 사용자가 제공한 현장 좌표를 정합한 테스트 데이터",
+  "status": "user_corrected_not_surveyed",
+  "orientation_assumption": "대피도 위쪽을 OSM 지도의 북쪽으로 정렬; 필로티 구조를 고려해 OSM 외곽선보다 현장 좌표를 우선",
+  "points": [
+    {
+      "id": "it-e1-west",
+      "name": "E1 서측 출입구",
+      "coordinates": [127.0604204, 37.5828590],
+      "type": "direct_exit",
+      "confidence": "medium",
+      "evidence": "106호·108호 사이 복도 서쪽 끝의 피난구 표시"
+    },
+    {
+      "id": "it-e2-courtyard",
+      "name": "E2 중정측 출입구",
+      "coordinates": [127.0609350, 37.5829670],
+      "type": "direct_exit",
+      "confidence": "user_corrected",
+      "evidence": "대피도와 거리뷰를 대조해 사용자가 제공한 중정 출입구 현장 좌표"
+    },
+    {
+      "id": "it-e3-north",
+      "name": "E3 북측 출입구",
+      "coordinates": [127.0609920, 37.5831218],
+      "type": "direct_exit",
+      "confidence": "user_corrected",
+      "evidence": "대피도와 거리뷰를 대조해 사용자가 제공한 북측 출입구 현장 좌표"
+    }
+  ]
+}

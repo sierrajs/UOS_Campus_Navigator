@@ -13,6 +13,7 @@ class CampusMap(tk.Tk):
         path = Path(__file__).with_name('data') / 'campus_map.json'
         self.data = json.loads(path.read_text(encoding='utf-8'))
         self.entrances = json.loads(path.with_name('campus_entrances.json').read_text(encoding='utf-8'))['entrances']
+        self.building_entrances = json.loads(path.with_name('building_entrances.json').read_text(encoding='utf-8'))['points']
         self.scale = 1
         self.ox = self.oy = 0
         bar = ttk.Frame(self, padding=10)
@@ -96,6 +97,19 @@ class CampusMap(tk.Tk):
             background=c.create_rectangle(box[0]-4,box[1]-3,box[2]+4,box[3]+3,fill='white',outline='#99d5ce')
             c.tag_raise(label)
             for item in (symbol,label,background):self.item_names[item]=entrance['name']
+        for point in self.building_entrances:
+            x,y=self.screen(point['coordinates'])
+            symbol=c.create_oval(x-11,y-11,x+11,y+11,fill='#f97316',outline='white',width=2,tags=('building_entrance',))
+            c.create_text(x,y,text='E',font=('Arial',8,'bold'),fill='white')
+            note='사용자 현장 좌표 반영, 측량값 아님' if point['confidence']=='user_corrected' else '대피도 기반 추정, 현장 미검증'
+            self.item_names[symbol]=point['name']+' · '+note
+            if not self.labels.get():
+                continue
+            label=c.create_text(x+16,y,text=point['name'],anchor='w',font=('맑은 고딕',9,'bold'),fill='#9a3412',tags=('building_entrance_label',))
+            box=c.bbox(label)
+            background=c.create_rectangle(box[0]-3,box[1]-2,box[2]+3,box[3]+2,fill='white',outline='#fdba74')
+            c.tag_raise(label)
+            for item in (symbol,label,background):self.item_names[item]=point['name']+' · '+note
         c.create_text(25,25,text='N ↑',font=('Arial',14,'bold'),anchor='nw')
 
     def zoom(self,event):

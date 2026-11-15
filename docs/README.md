@@ -1,5 +1,123 @@
 # 서울시립대 교과목 강의실 찾기
 
+## Flask 백엔드
+
+현재 백엔드는 `project/backend`의 Flask 앱입니다. 저장소 최상위에서 실행합니다.
+기존 `project/app.py`는 Tkinter 화면이고 `map_server.py`는 지도 미리보기 서버입니다.
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+# project/.env가 이미 있으면 복사하지 말고 기존 키를 사용합니다.
+# Copy-Item project/.env.example project/.env
+.venv/Scripts/python.exe -m flask --app project.backend run --host 127.0.0.1 --port 8000
+```
+
+설치 이후에는 최상위 `run_backend.cmd`로도 실행할 수 있습니다.
+주소는 `http://127.0.0.1:8000/v1/health`이며 Flask 개발 서버로 실행합니다.
+라즈베리파이 내부망 공개와 운영 WSGI 배포는 별도 설정 단계입니다.
+
+### Swagger UI에서 API 테스트
+
+서버를 실행한 뒤 [Swagger UI](http://127.0.0.1:8000/docs)를 엽니다.
+각 API를 펼치고 **Try it out → 입력값 작성 → Execute**를 누르면 응답 코드·본문·소요 시간을 확인할 수 있습니다.
+조회 API는 입력 없이 실행할 수 있는 `/health`, `/meta`부터 확인하세요.
+검색은 `type=course`, `q=창공기설`로 테스트할 수 있습니다.
+`POST /routes`는 예제 선택에서 `nodeToNode`를 고르면 등록된 노드 사이의 경로를 계산합니다.
+건물·키오스크 예제는 아래 설명처럼 연결 데이터가 등록되기 전에는 오류를 반환할 수 있습니다.
+
+- `/docs`와 `/docs/`: Swagger UI
+- `/openapi.yaml`: `aaa/uos-campus-navigator.openapi.v1.yaml` 원본
+- `/openapi.json`: 동일 명세를 JSON으로 제공하며, `servers`만 현재 서버의 `/v1` 상대 주소로 설정
+- `/`: `/docs`로 이동
+
+UI의 CSS·JavaScript는 Swagger UI 5.34.1 공식 배포본을 로컬에서 제공하므로 CDN 접속이 필요하지 않습니다.
+출처·무결성·라이선스는 `project/backend/static/swagger-ui`에 보관했습니다.
+명세를 수정하면 서버 재시작 후 반영됩니다. 문서와 정적 파일 요청은 API 호출 한도에서 제외합니다.
+WISE 조회를 실행할 때는 학교 API 접속이 필요하며, API 키는 브라우저로 전달하지 않습니다.
+
+계약 기준은 `aaa/uos-campus-navigator.openapi.v1.yaml`입니다. 14개 경로를 등록했습니다.
+
+| API | 기능 |
+| --- | --- |
+| `GET /v1/health`, `/v1/meta` | 서버 상태, 마지막 WISE 호출 성공 여부, 설정 학기·카탈로그·지도 버전 |
+| `GET /v1/search?type=course&q=창공기설` | 교과목 줄임말·초성, 건물명·별칭·번호, 강의실 검색 (`type=building/room`) |
+| `GET /v1/courses/sections?name=창의공학기초설계` | 분반 단위 수업·교수·건물·강의실. 여러 수업 장소를 `meetings`로 묶음 |
+| `GET /v1/buildings`, `/v1/buildings/19` | 건물 목록·상세·선택적 외곽선 |
+| `GET /v1/buildings/19/entrances`, `/v1/buildings/19/rooms` | 출입구 상태, WISE 강의실·공간 목록 |
+| `GET /v1/map/manifest`, `/v1/map/buildings`, `/v1/map/graph` | 같은 버전의 지도·그래프, SHA-256·바이트 수·ETag |
+| `POST /v1/routes` | 노드·건물·키오스크 간 거리 최소 다익스트라 경로 |
+| `GET /v1/kiosks/kiosk-01`, `/v1/notices` | 등록된 키오스크, 게시 기간·대상별 공지 |
+
+경로 요청 예시:
+
+```powershell
+$routeRequest = @{
+    mapVersion = "2026-10-16.1"
+    origin = @{ kind = "node"; nodeId = 38 }
+    destination = @{ kind = "node"; nodeId = 44 }
+    preferences = @{ avoidStairs = $true }
+} | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/v1/routes?includeGeometry=true" -ContentType "application/json" -Body $routeRequest
+```
+
+실제 지도 버전은 `GET /v1/meta`로 확인합니다.
+
+### 설정과 현재 데이터 범위
+
+`project/.env`의 설정 이름과 기본값은 `.env.example`에 정리했습니다.
+Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
+`WISE_CACHE_TTL_SECONDS`, `RATE_LIMIT_PER_MINUTE`를 읽고 같은 이름의 시스템 환경변수를 우선합니다.
+기존 `.env`에 `apiKey`만 있어도 2026년 2학기·30초 타임아웃·24시간 캐시로 동작합니다.
+설정 학기의 카탈로그가 없으면 다른 학기 카탈로그를 사용하지 않고, 분반 조회 시 WISE에 문의합니다.
+
+성공한 WISE 응답은 Flask 프로세스 메모리에 캐시하고, `cachedAt`은 취득 완료 시각입니다.
+만료 후 조회가 실패하면 오류를 반환하며 오래된 응답을 최신 결과로 반환하지 않습니다.
+재시작하면 캐시는 사라지며 여러 프로세스가 공유하지 않습니다.
+`/health`는 WISE를 직접 호출하지 않고, 실제 호출이 발생한 뒤 `wiseApiReachable`을 반환합니다.
+
+건물·출입구·키오스크·공지 등록 데이터는 `project/data/backend_config.json`입니다.
+정보기술관은 명세의 `19`로 통일했습니다. 기존 출입구 원본의 번호 `20`은 보존하고 API 매핑에서 교정했습니다.
+24개 건물을 저장 지도와 연결했습니다. 생활관 `22`는 식별 가능한 Polygon과 중심 좌표가 없어
+현재 건물 목록에 포함되지 않습니다. 위치 데이터 보완이 필요합니다.
+정보기술관 출입구 3곳은 위치 미검증·개방 상태 불명·그래프 미연결입니다.
+등록된 키오스크와 공지는 없어 키오스크 조회는 404, 공지는 빈 배열을 반환합니다.
+건물 경로는 연결점을 등록할 때까지 422 `NO_ROUTING_NODE`를 반환합니다.
+
+`routingNodeIds`는 건물의 도착점, `entrances[].connectedNodeId`는 실제로 연결된 출입구의 포인트입니다.
+보행 연결을 확인한 뒤 등록합니다. `kiosks`는 OpenAPI의 Kiosk, `notices`는 Notice 스키마를 따릅니다.
+설정·지도를 변경한 뒤 서버를 재시작하세요.
+그래프 번호나 연결 데이터를 바꿔 배포할 때는 `map_graph.json`과 `backend_config.json`의
+`mapVersion`을 함께 올리고 관련 지도를 하나의 묶음으로 배포하세요.
+
+경로는 거리를 최소화하고 소요 시간은 선택한 엣지의 값을 합산합니다.
+폐쇄 엣지와 폐쇄 출입구는 사용하지 않습니다. 계단 회피는 계단 없음이 확인된 경로가 있으면 적용하며,
+확인 데이터 부족·계단 없는 경로 부재 시 일반 경로와 미적용 이유를 반환합니다. 실내 경로는 없습니다.
+모든 오류는 `application/problem+json`과 `X-Request-Id`에 대응합니다.
+기본 IP별 요청 한도는 분당 120회이며 `/v1/health`는 제외합니다.
+
+### 테스트
+
+```powershell
+.venv/Scripts/python.exe -m pip install -r requirements-dev.txt
+.venv/Scripts/python.exe -X utf8 -m unittest discover -s project -p 'test_*.py'
+```
+
+테스트는 실제 API 키나 네트워크를 사용하지 않고 OpenAPI 문서 자체와 응답 스키마,
+캐시, 오류, 병렬 엣지, 역방향 좌표, 폐쇄, 계단 회피, 공지의 게시 기간과 대상,
+ETag와 배포 파일 해시를 검증합니다.
+
+서버가 실행 중일 때 실제 `.env`의 키로 학교 조회와 캐시 재사용을 확인하려면 다음을 실행합니다.
+이 검증은 WISE API를 호출하며 키 값은 읽거나 출력하지 않습니다.
+
+```powershell
+.venv/Scripts/python.exe -X utf8 tools/verify_backend_live.py
+```
+
+## 다른 환경에서 이어가기
+
+새 환경에서는 이 저장소를 clone한 뒤 위의 Flask 설치·실행 절차를 따르세요. 실제 API 키는 `project/.env.example`을 참고해 별도로 설정합니다. 이전 압축 보관본의 Git bundle·채팅 기록·보고서와 임시 출력은 이 저장소에 포함하지 않습니다.
+
 ## 폴더 구성
 
 최상위의 `run_gui.cmd`, `run_map.cmd`, `run_leaflet.cmd`를 실행합니다.
@@ -15,11 +133,11 @@
 
 ## Leaflet 경로 테스트
 
-`run_leaflet.cmd`를 실행한 뒤 http://127.0.0.1:8765 에서 확인합니다. 지도에서 출발점과 도착점을 클릭하거나 '동서 경로 예시'를 누릅니다. Leaflet 라이브러리는 CDN에서 로드하므로 첫 접속에는 인터넷이 필요합니다. 지도 데이터와 경로 계산은 로컬에서 처리합니다.
+`run_leaflet.cmd`를 실행하면 로컬 지도 서버가 열립니다. 기본 주소는 http://127.0.0.1:8766 이며, 해당 포트가 사용 중이면 `8767`부터 빈 포트를 자동으로 찾아 브라우저를 엽니다. `8765`는 비어 있어도 자동 선택하지 않습니다. `MAP_PORT` 환경 변수로 시작 포트를 바꿀 수 있습니다. 지도에서 출발점과 도착점을 클릭하거나 '동서 경로 예시'를 누릅니다. Leaflet 라이브러리는 CDN에서 로드하므로 첫 접속에는 인터넷이 필요합니다. 지도 데이터와 경로 계산은 로컬에서 처리합니다.
 
 동남쪽 돌출 부지는 위도 37.5824559 부근에서 연결한 안내용 경계로 제외했습니다. 원본은 `data/campus_map_osm_original.json`에 보관합니다. `campus_routing.py`를 실행하면 경계를 재생성하고 연결성 테스트 보고서를 저장합니다. OSM 갱신 스크립트도 이 변경을 다시 적용합니다.
 
-경로는 통행 태그를 확인한 길의 동일 좌표·고도 레벨을 연결하고 다익스트라 알고리즘으로 계산합니다. 공유 OSM 노드 ID 대신 좌표로 연결하는 프로토타입이며 출입문 통행 제한, 건물 입구 연결, 실내 안내는 검증하지 않았습니다. 선택점은 70m 이내의 가장 가까운 기존 길 꼭짓점에 맞추며, 선택점부터 길까지의 연결은 경로에 포함하지 않습니다. 계단이 포함될 수 있습니다. 단절된 길은 자동 연결하지 않습니다.
+경로는 통행 태그를 확인한 길의 동일 좌표를 연결하고 다익스트라 알고리즘으로 계산합니다. 현재 표시 분류용 layer가 OSM 원래 layer를 덮어쓰므로 고도 레벨별 연결 분리를 보장하지 못합니다. 공유 OSM 노드 ID 대신 좌표로 연결하는 프로토타입이며 출입문 통행 제한, 건물 입구 연결, 실내 안내는 검증하지 않았습니다. 선택점은 70m 이내의 가장 가까운 기존 길 꼭짓점에 맞추며, 선택점부터 길까지의 연결은 경로에 포함하지 않습니다. 계단이 포함될 수 있습니다. 단절된 길은 자동 연결하지 않습니다. 자세한 한계와 정보기술관 번호 불일치는 [현재 데이터 범위](#설정과-현재-데이터-범위)을 확인하세요.
 
 ## OSM 학교 경계 지도 확인
 
@@ -28,7 +146,9 @@
 - 빨간 선: OSM 서울시립대학교 부지 경계 (`way/1012785889`)
 - 회색 면: 건물, 파란 선: 보행로, 회색 선: 도로
 - 초록색 출입구 심볼: 미래문(쪽문), 정문, 하늘문(후문), 이음문. '건물명·출입구명' 옵션으로 건물명과 출입구 이름을 함께 켜고 끕니다. 출입구 심볼은 유지됩니다.
+- 주황색 출입구 심볼: 정보기술관 1층 출입구 3곳. 중정·북측 출입구는 사용자가 대피도와 거리뷰를 대조해 제공한 현장 좌표를 반영했으며 측량값은 아닙니다. 필로티 구조 때문에 OSM 건물 외곽선과 일치하지 않을 수 있습니다.
 - `data/campus_entrances.json`: 사용자가 제공한 출입구 좌표. 데스크톱 지도와 Leaflet 지도에서 공통 사용합니다.
+- `data/building_entrances.json`: 정보기술관 대피도 기반 출입구·계단 피난지점 테스트 좌표. Leaflet의 `정보기술관 출입구 테스트` 버튼으로 확대할 수 있습니다.
 - `data/campus_boundary.json`: GeoJSON 형식 학교 경계 (좌표 순서: 경도, 위도)
 - `data/campus_map.json`: 학교 경계와 주변 비교용 건물·도로. 주변 요소는 경계로 잘라내지 않았습니다.
 - `fetch_campus_map.py`: OSM 데이터 새로 받기
@@ -41,7 +161,7 @@ OSM에 등록된 부지를 보여주는 검토용 지도이며 측량 경계가 
 
 ## 실행
 
-Python 3.10 이상이 필요하며 외부 패키지는 사용하지 않습니다.
+Python 3.10 이상이 필요합니다. 아래의 기존 Tkinter GUI는 표준 라이브러리만 사용합니다. Flask 백엔드와 전체 테스트에는 위에서 안내한 requirements 설치가 필요합니다.
 
 1. `project/.env`에 발급받은 키를 넣습니다.
 
@@ -77,3 +197,64 @@ API 키는 `.env`에서만 읽으며 `.gitignore`로 제외됩니다.
 - 건물·강의실 조회: `https://wise.uos.ac.kr/COM/ApiBldg/list.do`
 
 교과목 검색 응답에는 위치가 없으므로, 같은 학년도의 시간표 응답에 있는 `CLASS_NM`에서 캠퍼스 건물 번호와 강의실을 추출하고 건물·강의실 API로 건물명과 공간명을 확인합니다.
+
+## GUI 없는 학교 API 호출·통합 테스트
+
+`project/api_checks/`는 보고서에서 API별 요청·응답과 결합 과정을 재현하기 위한 콘솔 예제입니다. Python 표준 라이브러리만 사용하며 GUI·브라우저·지도 서버를 실행하지 않습니다. 기존 `uos_api.py`의 HTTP 호출, 키 로딩, 위치 파서를 재사용하지만 과목 검색과 응답 결합 과정은 예제에서 직접 확인할 수 있습니다. 기존 GUI 동작과 저장된 과목 목록은 바꾸지 않습니다.
+
+아래 명령은 **프로젝트 최상위에서 PowerShell로 실행**합니다. `python`이 설치되어 있어야 합니다. `-X utf8`은 Windows 콘솔·리디렉션에서 한글이 깨지는 것을 방지합니다. API 키는 작업 디렉터리와 관계없이 `project/.env`의 `apiKey`에서 읽습니다.
+
+```powershell
+cd project
+
+# 1. 교과목 검색: 과목명 → 학수번호·분반
+python -X utf8 -m api_checks.subject --year 2026 --term 20 --subject "창의공학기초설계"
+
+# 2. 시간표: 학기 전체 응답 → 입력한 정식 과목명으로 로컬 필터링
+python -X utf8 -m api_checks.timetable --year 2026 --term 20 --subject "창의공학기초설계"
+
+# 3. 건물·강의실: 전체 응답 → 건물명·호실로 로컬 필터링
+python -X utf8 -m api_checks.buildings --building "전농관" --room "105"
+
+# 4. 최소기능 통합 검색: API 3종을 각각 한 번씩 순서대로 호출·결합
+python -X utf8 -m api_checks.search --year 2026 --term 20 --subject "창의공학기초설계"
+
+# 선택: 8개 분반 검증 + 보고서용 JSON 저장
+python -X utf8 -m api_checks.search --subject "창의공학기초설계" --expect-sections 8 --output ../tmp/api_checks/search.json
+
+# 실제 API를 호출하지 않는 회귀 테스트
+python -X utf8 -m unittest discover -v
+```
+
+`api_checks/subject.py`, `timetable.py`, `buildings.py`에는 API별 주소·요청 파라미터·응답 배열 이름이 명시되어 있습니다. 공통 모듈 `common.py`는 HTTP POST 후 JSON 배열과 필드 형식을 검사하고, URL·요청값·응답 필드·건수·호출 소요시간·샘플을 기록합니다. `apiKey`는 항상 마스킹하며, 응답에 키가 포함되는 경우에도 출력·저장 전에 제거합니다. 전체 원본 응답이나 교수명은 결과 파일에 저장하지 않습니다.
+
+통합 예제 `api_checks/search.py`의 결합 순서는 다음과 같습니다.
+
+1. 교과목 API의 `subjectList`에서 정식 과목명, `SUBJECT_NO`(학수번호), `DVCL_NO`(분반)를 확인합니다. 정식 이름 완전 일치를 우선하며, 없으면 학교 API가 반환한 부분 일치 과목을 사용합니다.
+2. 시간표 API의 학기 전체 `INFO`에서 과목명과 **학수번호·분반 쌍**이 일치하는 행을 선택합니다. 이 API에는 과목명 검색 파라미터를 보내지 않습니다.
+3. `CLASS_NM`의 `금[6,7,8,9]/1-105` 같은 문자열에서 시간, 지도 건물 번호 `1`, 호실 `105`를 추출합니다.
+4. 기존 `CAMPUS_BUILDINGS` 매핑으로 지도 번호를 건물명으로 바꾼 뒤, 건물 API의 **건물명·호실**로 공간 정보를 연결합니다. 건물 API의 내부 코드 필드는 실제 응답 기준 `BUILDING`이며 지도 번호와 동일한 번호 체계가 아닙니다.
+
+최소기능 재현에 집중하므로 로컬 줄임말·초성 검색은 포함하지 않습니다. 정식 과목명을 사용하는 것이 가장 명확합니다. 건물명 매핑에 없는 건물은 `미확인 건물`, 공간 상세정보가 연결되지 않은 행은 `room_metadata_found: false`로 구분합니다. 온라인 수업이나 형식이 다른 위치 문자열은 `missing_locations`에 남깁니다. `location_count`는 시간·장소 행 수이며 한 분반의 수업 장소가 여러 곳이면 `section_count`보다 클 수 있습니다.
+
+모든 예제는 `--sample`(기본 3), `--timeout`(기본 60초), `--env-file`, `--output`을 지원합니다. 파일을 저장하려면 `--output`을 지정합니다. 성공 시 종료 코드 `0`, 오류·검색 결과 없음·선택한 분반 수 검증 불일치 시 `1`을 반환합니다. 잘못된 명령행 인자는 `2`를 반환합니다. `--expect-sections`를 생략하면 분반 수를 8개로 고정하지 않습니다. 시간표 API는 현재 단일 호출에 약 18초가 걸리므로, 속도 비교 수치는 실행 환경과 호출 시점에 따른 관측값으로만 사용하세요.
+
+### 실제 호출 검증 결과 (2026-10-16)
+
+기본값인 2026년 2학기(`term=20`), `창의공학기초설계`로 API 3종의 단독 호출과 통합 호출을 모두 검증했습니다. 아래는 당시 관측 기록입니다. 보고서용 출력과 DOCX는 별도 보관 자료이며 이 저장소에는 포함하지 않습니다. 현재 응답은 위의 API 검증 명령으로 다시 확인하세요.
+
+| 검증 항목 | 이번 실제 응답 |
+| --- | --- |
+| 교과목 검색 | 학수번호 `30000`, 8개 분반 |
+| 시간표 조회 | 전체 3,022행 중 해당 과목 8행 |
+| 건물·강의실 조회 | 전체 2,204행, 전농관 105호 상세정보 확인 |
+| 통합 검색 | 8개 분반·8개 시간/장소 행, 공간 상세정보 8건 연결 |
+| 자동 회귀 테스트 | 신규 15개 포함 전체 29개 통과 (실제 API 호출 없음) |
+
+| 분반 | 지도 건물 번호 | 건물명 | 강의실 |
+| --- | --- | --- | --- |
+| 01, 05, 07 | 1 | 전농관 | 105 |
+| 02, 03, 04 | 37 | 100주년 기념관 | 나601 |
+| 06, 08 | 25 | 미디어관 | 401 |
+
+이번 시간표 응답 건수는 이전 저장 목록의 3,024행과 다릅니다. 이는 서로 다른 시점의 조회 결과이므로, 이번 결과를 과거 보고서의 수치로 대체하거나 응답 건수를 상수로 단정하지 않습니다. 실제 호출은 데이터 연결의 동작을 검증한 것이며 현장의 강의실 사용 여부를 확인한 것은 아닙니다.
