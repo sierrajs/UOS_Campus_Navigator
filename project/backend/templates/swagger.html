@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UOS Campus Navigator — Swagger UI</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="{{ url_for('documentation.static', filename='swagger-ui.css') }}">
+    <style>
+      body { margin: 0; background: #fafafa; }
+      .docs-header { padding: 16px 24px; background: #172b4d; color: white; font-family: sans-serif; }
+      .docs-header strong { margin-right: 20px; }
+      .docs-header a { color: #d6e8ff; margin-right: 16px; }
+      .docs-header p { margin: 10px 0 0; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <header class="docs-header">
+      <strong>UOS Campus Navigator API</strong>
+      <a href="{{ url_for('documentation.openapi_yaml') }}">OpenAPI YAML 원본</a>
+      <a href="{{ url_for('documentation.openapi_json') }}">OpenAPI JSON</a>
+      <p>API를 펼친 뒤 Try it out → Execute로 현재 서버에 요청할 수 있습니다. WISE API 키는 서버에서 관리합니다.</p>
+    </header>
+    <div id="swagger-ui"></div>
+    <script src="{{ url_for('documentation.static', filename='swagger-ui-bundle.js') }}"></script>
+    <script>
+      window.ui = SwaggerUIBundle({
+        url: {{ url_for('documentation.openapi_json') | tojson }},
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        displayRequestDuration: true,
+        filter: true,
+        docExpansion: "list",
+        supportedSubmitMethods: ["get", "post"],
+        validatorUrl: null,
+        queryConfigEnabled: false,
+        persistAuthorization: false
+      });
+    </script>
+  </body>
+</html>

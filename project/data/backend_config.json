@@ -1,0 +1,233 @@
+{
+  "mapVersion": "2026-10-16.1",
+  "notes": [
+    "생활관(22)은 현재 저장 지도에 식별 가능한 Polygon이 없어 목록에서 제외. 좌표 확인 후 추가할 것.",
+    "출입구 updatedAt은 원본 관측일이 아닌 기존 데이터 정리 기준일.",
+    "정보기술관은 OpenAPI 기준 19. 기존 출입구 원본의 campus_number=20은 API 매핑에서 교정.",
+    "routingNodeIds와 connectedNodeId는 현장 연결 확인 후 등록. 자동 최근접 연결 안 함."
+  ],
+  "buildings": {
+    "1": {
+      "name": "전농관",
+      "wiseName": "전농관",
+      "osmId": "way/224704348",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "3": {
+      "name": "건설공학관",
+      "wiseName": "건설공학관",
+      "osmId": "way/224703949",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "4": {
+      "name": "창공관",
+      "wiseName": "창공관",
+      "osmId": "way/224703879",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "5": {
+      "name": "인문학관",
+      "wiseName": "인문학관",
+      "osmId": "way/224704996",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "6": {
+      "name": "배봉관",
+      "wiseName": "배봉관",
+      "osmId": "way/224705116",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "7": {
+      "name": "본관",
+      "wiseName": "본관",
+      "osmId": "way/224705102",
+      "aliases": [
+        "대학본부"
+      ],
+      "routingNodeIds": []
+    },
+    "8": {
+      "name": "자연과학관",
+      "wiseName": "자연과학관",
+      "osmId": "way/224704430",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "10": {
+      "name": "경농관",
+      "wiseName": "경농관",
+      "osmId": "way/224704349",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "11": {
+      "name": "창의혁신관",
+      "wiseName": "창의혁신관(舊 제2공학관)",
+      "osmId": "way/224705166",
+      "aliases": [
+        "제2공학관"
+      ],
+      "routingNodeIds": []
+    },
+    "12": {
+      "name": "학생회관",
+      "wiseName": "학생회관",
+      "osmId": "way/224703876",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "13": {
+      "name": "시대인재관",
+      "wiseName": "시대인재관(舊 언무관)",
+      "osmId": "way/224705104",
+      "aliases": [
+        "언무관"
+      ],
+      "routingNodeIds": []
+    },
+    "14": {
+      "name": "과학기술관",
+      "wiseName": "과학기술관",
+      "osmId": "way/627291866",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "15": {
+      "name": "21세기관",
+      "wiseName": "21세기관",
+      "osmId": "way/224621587",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "16": {
+      "name": "조형관",
+      "wiseName": "조형관",
+      "osmId": "way/224705928",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "18": {
+      "name": "자작마루",
+      "wiseName": "자작마루",
+      "osmId": "way/224705114",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "19": {
+      "name": "정보기술관",
+      "wiseName": "정보기술관",
+      "osmId": "way/989256435",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "20": {
+      "name": "법학관",
+      "wiseName": "법학관",
+      "osmId": "way/224706306",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "21": {
+      "name": "중앙도서관",
+      "wiseName": "중앙도서관",
+      "osmId": "way/224703878",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "25": {
+      "name": "미디어관",
+      "wiseName": "미디어관",
+      "osmId": "way/224705607",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "27": {
+      "name": "대강당",
+      "wiseName": "대강당",
+      "osmId": "way/224703877",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "33": {
+      "name": "미래관",
+      "wiseName": "미래관",
+      "osmId": "way/224707149",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "35": {
+      "name": "음악관",
+      "wiseName": "음악관(신관)",
+      "osmId": "way/495622929",
+      "aliases": [
+        "음악관"
+      ],
+      "routingNodeIds": []
+    },
+    "37": {
+      "name": "100주년 기념관",
+      "wiseName": "100주년 기념관",
+      "osmId": "way/618116467",
+      "aliases": [],
+      "routingNodeIds": []
+    },
+    "39": {
+      "name": "시대융합관",
+      "wiseName": "시대융합관",
+      "osmId": "way/1223148949",
+      "aliases": [],
+      "routingNodeIds": []
+    }
+  },
+  "entrances": [
+    {
+      "id": "it-e1-west",
+      "name": "E1 서측 출입구",
+      "buildingId": "19",
+      "location": {
+        "latitude": 37.582859,
+        "longitude": 127.0604204
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-10T00:00:00+09:00"
+    },
+    {
+      "id": "it-e2-courtyard",
+      "name": "E2 중정측 출입구",
+      "buildingId": "19",
+      "location": {
+        "latitude": 37.582967,
+        "longitude": 127.060935
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-10T00:00:00+09:00"
+    },
+    {
+      "id": "it-e3-north",
+      "name": "E3 북측 출입구",
+      "buildingId": "19",
+      "location": {
+        "latitude": 37.5831218,
+        "longitude": 127.060992
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-10T00:00:00+09:00"
+    }
+  ],
+  "kiosks": [],
+  "notices": []
+}

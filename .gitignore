@@ -18,6 +18,10 @@ build/
 dist/
 *.egg-info/
 tmp/
+migration/
+# Private chat exports are included by the migration packer, not by Git.
+docs/handoff/chats/*
+!docs/handoff/chats/INDEX.md
 *.log
 
 # Local editor / operating system files
