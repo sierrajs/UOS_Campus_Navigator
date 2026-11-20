@@ -13,7 +13,10 @@
     {
       "id": "it-e1-west",
       "name": "E1 서측 출입구",
-      "coordinates": [127.0604204, 37.5828590],
+      "coordinates": [
+        127.0604204,
+        37.582859
+      ],
       "type": "direct_exit",
       "confidence": "medium",
       "evidence": "106호·108호 사이 복도 서쪽 끝의 피난구 표시"
@@ -21,7 +24,10 @@
     {
       "id": "it-e2-courtyard",
       "name": "E2 중정측 출입구",
-      "coordinates": [127.0609350, 37.5829670],
+      "coordinates": [
+        127.060935,
+        37.582967
+      ],
       "type": "direct_exit",
       "confidence": "user_corrected",
       "evidence": "대피도와 거리뷰를 대조해 사용자가 제공한 중정 출입구 현장 좌표"
@@ -29,10 +35,154 @@
     {
       "id": "it-e3-north",
       "name": "E3 북측 출입구",
-      "coordinates": [127.0609920, 37.5831218],
+      "coordinates": [
+        127.060992,
+        37.5831218
+      ],
       "type": "direct_exit",
       "confidence": "user_corrected",
       "evidence": "대피도와 거리뷰를 대조해 사용자가 제공한 북측 출입구 현장 좌표"
+    }
+  ],
+  "additional_buildings": [
+    {
+      "name": "배봉관",
+      "osm_id": "way/224705116",
+      "source": "KakaoTalk_20261119_141200259.jpg",
+      "orientation_assumption": "도면 상단 돌출부를 북측 외벽에 맞춤",
+      "points": [
+        {
+          "id": "baebong-lobby",
+          "name": "배봉관 중앙 현관",
+          "coordinates": [
+            127.0596667,
+            37.5846076
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 수위실 옆 로비에서 외부로 이어지는 중앙 출입문"
+        }
+      ]
+    },
+    {
+      "name": "창공관",
+      "osm_id": "way/224703879",
+      "source": "KakaoTalk_20261119_141200259_01.jpg",
+      "orientation_assumption": "긴 서쪽 동과 남쪽으로 어긋난 동쪽 동을 정렬",
+      "points": [
+        {
+          "id": "changgong-west",
+          "name": "창공관 104호 옆 출입구",
+          "coordinates": [
+            127.0603127,
+            37.5845368
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 104호 옆 전실을 지나 외부로 향하는 문"
+        },
+        {
+          "id": "changgong-lobby",
+          "name": "창공관 중앙 현관",
+          "coordinates": [
+            127.06075,
+            37.584473
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 중앙 로비에서 방풍실을 통과하는 출입문"
+        },
+        {
+          "id": "changgong-landing",
+          "name": "창공관 120호 옆 출구",
+          "coordinates": [
+            127.0608833,
+            37.5846648
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 120호 옆 외부 계단 쪽 출구"
+        },
+        {
+          "id": "changgong-east",
+          "name": "창공관 동쪽 복도 끝 출구",
+          "coordinates": [
+            127.0611814,
+            37.584571
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 115호와 계단실 사이 복도 끝 출구"
+        }
+      ]
+    },
+    {
+      "name": "시대인재관",
+      "osm_id": "way/224705104",
+      "source": "KakaoTalk_20261119_141200259_02.jpg / _03.jpg",
+      "orientation_assumption": "2층 둥근 끝을 서쪽, 돌출 계단실을 남쪽에 맞추고 1층 도면을 회전해 정렬",
+      "points": [
+        {
+          "id": "sidae-lobby",
+          "name": "시대인재관 1층 현관",
+          "coordinates": [
+            127.0605972,
+            37.584873
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 계단실 옆 로비의 외부 양개문. 2층 도면은 계단실 위치 대조에 사용"
+        }
+      ]
+    },
+    {
+      "name": "중앙도서관",
+      "osm_id": "way/224703878",
+      "source": "KakaoTalk_20261119_141200259_04.jpg",
+      "orientation_assumption": "도면 오른쪽 정기간행물실 날개를 남동쪽 돌출부에 맞춤",
+      "points": [
+        {
+          "id": "library-seminar",
+          "name": "중앙도서관 세미나실 옆 출구",
+          "coordinates": [
+            127.0619599,
+            37.5847575
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 세미나실 옆의 단독 피난 화살표가 가리키는 문"
+        },
+        {
+          "id": "library-lounge",
+          "name": "중앙도서관 라운지 현관",
+          "coordinates": [
+            127.0620777,
+            37.5846812
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "1층 라운지 앞 나란한 두 문을 하나의 현관으로 표시"
+        }
+      ]
+    },
+    {
+      "name": "음악관",
+      "osm_id": "way/495622929",
+      "source": "KakaoTalk_20261119_141200259_05.jpg / _06.jpg",
+      "orientation_assumption": "단순화된 OSM 윤곽에서 주출입구 쪽을 보행로가 접근하는 북측 짧은 면으로 추정",
+      "points": [
+        {
+          "id": "music-front",
+          "name": "음악관 외부 계단 쪽 출입구",
+          "coordinates": [
+            127.0626373,
+            37.583504
+          ],
+          "type": "direct_exit",
+          "confidence": "estimated",
+          "evidence": "지하 1층 주출입구와 1층 외부 계단이 같은 계단 앞에 있어 한 지점으로 표시. 층별 문 위치에는 차이가 있음"
+        }
+      ]
     }
   ]
 }

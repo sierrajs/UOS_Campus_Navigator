@@ -257,6 +257,38 @@ class BackendTests(unittest.TestCase):
             self.assertIsNone(e["connectedNodeId"])
             self.assertEqual(e["verificationStatus"], "unverified")
 
+    def test_mapped_building_routes_reach_the_shortest_entrance(self):
+        from project.backend.data import read_json
+
+        mapped = read_json(ROOT / "project/data/building_entrances.json")
+        building_ids = {b["osmId"]: bid for bid, b in self.data.buildings.items()}
+        changgong_choices = set()
+        for building in mapped["additional_buildings"]:
+            bid = building_ids[building["osm_id"]]
+            items = self.client.get(f"/v1/buildings/{bid}/entrances").json["items"]
+            by_id = {item["id"]: item for item in items}
+            for point in building["points"]:
+                location = by_id[point["id"]]["location"]
+                self.assertEqual(point["coordinates"], [location["longitude"], location["latitude"]])
+            for start in (24, 27, 60):
+                with self.subTest(building=bid, start=start):
+                    alternatives = {
+                        item["id"]: self.request_route(start, item["connectedNodeId"]).json["distanceM"]
+                        for item in items
+                    }
+                    result = self.contract(self.request_route(start, destination={
+                        "kind": "building", "buildingId": bid,
+                    }), "/routes", "post")
+                    chosen = by_id[result["destinationEntranceId"]]
+                    location = chosen["location"]
+                    self.assertEqual(result["distanceM"], min(alternatives.values()))
+                    self.assertEqual(result["geometry"]["coordinates"][-1],
+                                     [location["longitude"], location["latitude"]])
+                    self.assertIn("ENTRANCE_POSITION_UNVERIFIED", result["warnings"])
+                    if bid == "4":
+                        changgong_choices.add(chosen["id"])
+        self.assertGreater(len(changgong_choices), 1)
+
     def test_real_graph_route_and_reversed_geometry(self):
         forward = self.contract(self.request_route(38, 44), "/routes", "post")
         reverse = self.contract(self.request_route(44, 38), "/routes", "post")

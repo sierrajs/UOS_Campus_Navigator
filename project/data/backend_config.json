@@ -1,5 +1,5 @@
 {
-  "mapVersion": "2026-10-16.1",
+  "mapVersion": "2026-11-20.1",
   "notes": [
     "생활관(22)은 현재 저장 지도에 식별 가능한 Polygon이 없어 목록에서 제외. 좌표 확인 후 추가할 것.",
     "출입구 updatedAt은 원본 관측일이 아닌 기존 데이터 정리 기준일.",
@@ -226,6 +226,132 @@
       "accessStatus": "unknown",
       "connectedNodeId": null,
       "updatedAt": "2026-11-10T00:00:00+09:00"
+    },
+    {
+      "id": "baebong-lobby",
+      "name": "배봉관 중앙 현관",
+      "buildingId": "6",
+      "location": {
+        "latitude": 37.5846076,
+        "longitude": 127.0596667
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 201,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "changgong-west",
+      "name": "창공관 104호 옆 출입구",
+      "buildingId": "4",
+      "location": {
+        "latitude": 37.5845368,
+        "longitude": 127.0603127
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 203,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "changgong-lobby",
+      "name": "창공관 중앙 현관",
+      "buildingId": "4",
+      "location": {
+        "latitude": 37.584473,
+        "longitude": 127.06075
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 205,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "changgong-landing",
+      "name": "창공관 120호 옆 출구",
+      "buildingId": "4",
+      "location": {
+        "latitude": 37.5846648,
+        "longitude": 127.0608833
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 207,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "changgong-east",
+      "name": "창공관 동쪽 복도 끝 출구",
+      "buildingId": "4",
+      "location": {
+        "latitude": 37.584571,
+        "longitude": 127.0611814
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 209,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "sidae-lobby",
+      "name": "시대인재관 1층 현관",
+      "buildingId": "13",
+      "location": {
+        "latitude": 37.584873,
+        "longitude": 127.0605972
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 211,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "library-seminar",
+      "name": "중앙도서관 세미나실 옆 출구",
+      "buildingId": "21",
+      "location": {
+        "latitude": 37.5847575,
+        "longitude": 127.0619599
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 213,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "library-lounge",
+      "name": "중앙도서관 라운지 현관",
+      "buildingId": "21",
+      "location": {
+        "latitude": 37.5846812,
+        "longitude": 127.0620777
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 215,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "music-front",
+      "name": "음악관 외부 계단 쪽 출입구",
+      "buildingId": "35",
+      "location": {
+        "latitude": 37.583504,
+        "longitude": 127.0626373
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 217,
+      "updatedAt": "2026-11-20T00:00:00+09:00"
     }
   ],
   "kiosks": [],

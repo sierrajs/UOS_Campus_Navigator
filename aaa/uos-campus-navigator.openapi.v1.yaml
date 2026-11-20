@@ -407,7 +407,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MapGraph' }
               example:
-                mapVersion: '2026-10-16.1'
+                mapVersion: '2026-11-20.1'
                 nodes:
                   - { id: 40, kind: junction, degree: 4, latitude: 37.5843482, longitude: 127.0577545 }
                   - { id: 41, kind: junction, degree: 3, latitude: 37.5846179, longitude: 127.0579695 }
@@ -433,7 +433,8 @@ paths:
         출발지와 도착지 사이 보행 경로를 그래프 ID로 계산합니다.
         출발/도착은 포인트 번호, 건물, 키오스크 중 하나로 지정하며 좌표는 받지 않습니다.
 
-        - 건물 도착: 그 건물의 `routingNodeIds` 중 가장 가까운(닫히지 않은) 포인트로 안내합니다.
+        - 건물 도착: 닫히지 않은 후보 중 전체 보행 거리가 가장 짧은 지점까지 안내합니다.
+          출입구가 연결된 경우 마지막 접근 구간도 거리와 경로선에 포함하며 `destinationEntranceId`를 반환합니다.
         - 키오스크 출발: 키오스크에 등록된 `nodeId`에서 출발합니다.
         - 응답의 `edges`는 이동 순서대로 정렬되며, 각 엣지의 `from`→`to`는 실제 이동 방향입니다
           (그래프 엣지의 저장 방향과 반대일 수 있음).
@@ -456,14 +457,14 @@ paths:
               kioskToBuilding:
                 summary: 키오스크 → 건물
                 value:
-                  mapVersion: '2026-10-16.1'
+                  mapVersion: '2026-11-20.1'
                   origin: { kind: kiosk, kioskId: kiosk-01 }
                   destination: { kind: building, buildingId: '19' }
                   preferences: { avoidStairs: true }
               nodeToNode:
                 summary: 포인트 번호 → 포인트 번호
                 value:
-                  mapVersion: '2026-10-16.1'
+                  mapVersion: '2026-11-20.1'
                   origin: { kind: node, nodeId: 38 }
                   destination: { kind: node, nodeId: 44 }
       responses:
@@ -473,7 +474,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Route' }
               example:
-                mapVersion: '2026-10-16.1'
+                mapVersion: '2026-11-20.1'
                 origin: { kind: node, label: 38번 포인트, nodeId: 38 }
                 destination: { kind: node, label: 44번 포인트, nodeId: 44 }
                 nodeIds: [38, 40, 41, 44]
@@ -660,7 +661,7 @@ components:
             detail: 지도 데이터가 갱신되었습니다. 새 지도를 받은 뒤 다시 시도해 주세요.
             code: MAP_VERSION_MISMATCH
             requestId: 01HZX3K9Q2V7
-            extra: { requestedMapVersion: '2026-09-16.1', currentMapVersion: '2026-10-16.1' }
+            extra: { requestedMapVersion: '2026-09-16.1', currentMapVersion: '2026-11-20.1' }
     UpstreamError:
       description: 학교 WISE API 오류
       content:
@@ -705,7 +706,7 @@ components:
     MapVersion:
       type: string
       description: 지도·보행 그래프 데이터 버전. 포인트·엣지 ID는 이 버전 안에서만 유효합니다.
-      example: '2026-10-16.1'
+      example: '2026-11-20.1'
     NodeId:
       type: integer
       minimum: 1

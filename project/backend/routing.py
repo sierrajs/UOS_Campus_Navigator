@@ -7,6 +7,16 @@ from collections import Counter, defaultdict
 from .errors import ApiError, not_found
 
 
+def route_coordinates(steps):
+    coordinates = []
+    for start, _, edge in steps:
+        line = edge["geometry"]["coordinates"]
+        if start != edge["from"]:
+            line = list(reversed(line))
+        coordinates.extend(line if not coordinates else line[1:])
+    return coordinates
+
+
 class Router:
     def __init__(self, data):
         self.data = data
@@ -57,13 +67,14 @@ class Router:
         return [(nid, {"kind": kind, "label": b["name"], "nodeId": nid,
                        "buildingId": bid, "entranceId": e["id"] if e else None}) for nid, e in candidates]
 
-    def shortest(self, starts, ends, allowed):
+    def shortest(self, starts, ends, allowed, *, initial_costs=None):
         goals = {n: resolved for n, resolved in ends}
         dist, previous, sources, queue = {}, {}, {}, []
         for nid, resolved in starts:
-            dist[nid] = 0
+            cost = 0 if initial_costs is None else initial_costs[nid]
+            dist[nid] = cost
             sources[nid] = resolved
-            heapq.heappush(queue, (0, nid))
+            heapq.heappush(queue, (cost, nid))
         while queue:
             cost, u = heapq.heappop(queue)
             if cost != dist[u]:
@@ -132,12 +143,7 @@ class Router:
                   "preferences": {"avoidStairs": {"requested": avoid, "applied": applied, "reason": reason}},
                   "warnings": sorted(warnings)}
         if geometry:
-            coordinates = []
-            for a, _, e in steps:
-                line = e["geometry"]["coordinates"]
-                if a != e["from"]:
-                    line = list(reversed(line))
-                coordinates.extend(line if not coordinates else line[1:])
+            coordinates = route_coordinates(steps)
             if not coordinates:
                 n = self.data.nodes[origin["nodeId"]]
                 coordinates = [[n["longitude"], n["latitude"]]] * 2

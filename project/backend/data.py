@@ -15,7 +15,7 @@ def read_json(path):
 
 
 class CampusData:
-    def __init__(self, root, active_year, active_term):
+    def __init__(self, root, active_year=None, active_term=None):
         self.root = Path(root)
         self.graph = read_json(self.root / "aaa/map_graph.json")
         self.version = self.graph["mapVersion"]
@@ -24,9 +24,12 @@ class CampusData:
         self.mapping = read_json(self.root / "project/data/backend_config.json")
         if self.mapping["mapVersion"] != self.version:
             raise ValueError("backend_config.json mapVersion must match map_graph.json")
-        catalog_path = self.root / f"project/data/courses_{active_year}_{active_term}.json"
-        self.catalog_data = read_json(catalog_path) if catalog_path.exists() else None
-        self.catalog = CourseCatalog.load(catalog_path) if catalog_path.exists() else None
+        self.catalog_data = self.catalog = None
+        if active_year is not None and active_term is not None:
+            catalog_path = self.root / f"project/data/courses_{active_year}_{active_term}.json"
+            if catalog_path.exists():
+                self.catalog_data = read_json(catalog_path)
+                self.catalog = CourseCatalog.load(catalog_path)
         self.course_rows = {r["name"]: r for r in (self.catalog_data or {}).get("courses", [])}
         features = {f["properties"].get("osm_id"): f for f in self.map["features"]}
         self.buildings = {}

@@ -53,7 +53,7 @@ WISE 조회를 실행할 때는 학교 API 접속이 필요하며, API 키는 �
 
 ```powershell
 $routeRequest = @{
-    mapVersion = "2026-10-16.1"
+    mapVersion = "2026-11-20.1"
     origin = @{ kind = "node"; nodeId = 38 }
     destination = @{ kind = "node"; nodeId = 44 }
     preferences = @{ avoidStairs = $true }
@@ -82,7 +82,9 @@ Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
 현재 건물 목록에 포함되지 않습니다. 위치 데이터 보완이 필요합니다.
 정보기술관 출입구 3곳은 위치 미검증·개방 상태 불명·그래프 미연결입니다.
 등록된 키오스크와 공지는 없어 키오스크 조회는 404, 공지는 빈 배열을 반환합니다.
-건물 경로는 연결점을 등록할 때까지 422 `NO_ROUTING_NODE`를 반환합니다.
+배봉관·창공관·시대인재관·중앙도서관·음악관의 출입구 9곳을 보행 그래프에 연결했습니다.
+출입구까지의 접근 구간은 피난 안내도와 지도에서 추정했으며 위치와 개방 상태는 현장 미확인입니다.
+연결점이 없는 건물은 422 `NO_ROUTING_NODE`를 반환합니다.
 
 `routingNodeIds`는 건물의 도착점, `entrances[].connectedNodeId`는 실제로 연결된 출입구의 포인트입니다.
 보행 연결을 확인한 뒤 등록합니다. `kiosks`는 OpenAPI의 Kiosk, `notices`는 Notice 스키마를 따릅니다.

@@ -9,10 +9,6 @@ from collections import deque
 from pathlib import Path
 from threading import Lock
 
-from dotenv import dotenv_values
-from flask import Flask, g, request
-from werkzeug.exceptions import HTTPException
-
 from .data import CampusData
 from .errors import ApiError
 from .routing import Router
@@ -22,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def create_app(config=None):
+    from dotenv import dotenv_values
+    from flask import Flask, g, request
+    from werkzeug.exceptions import HTTPException
+
     app = Flask(__name__, static_folder=None)
     app.json.ensure_ascii = False
     env = dotenv_values(ROOT / "project/.env", encoding="utf-8-sig", interpolate=False)
