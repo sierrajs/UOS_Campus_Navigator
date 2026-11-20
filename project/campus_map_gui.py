@@ -13,7 +13,10 @@ class CampusMap(tk.Tk):
         path = Path(__file__).with_name('data') / 'campus_map.json'
         self.data = json.loads(path.read_text(encoding='utf-8'))
         self.entrances = json.loads(path.with_name('campus_entrances.json').read_text(encoding='utf-8'))['entrances']
-        self.building_entrances = json.loads(path.with_name('building_entrances.json').read_text(encoding='utf-8'))['points']
+        entrance_data = json.loads(path.with_name('building_entrances.json').read_text(encoding='utf-8'))
+        self.building_entrances = list(entrance_data['points'])
+        for building in entrance_data.get('additional_buildings', []):
+            self.building_entrances.extend(building['points'])
         self.scale = 1
         self.ox = self.oy = 0
         bar = ttk.Frame(self, padding=10)
