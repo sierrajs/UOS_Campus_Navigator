@@ -1,0 +1,137 @@
+/* 화면 전체 공통 토큰과 Leaflet이 만드는 지도 요소 스타일.
+   컴포넌트별 스타일은 각 .svelte 파일 안에 있다.
+   디자인: 흰 바탕, 얇은 회색 선, 거의 직각 모서리(2~4px). 밝은 한 가지 테마로 고정. */
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --panel: #ffffff;
+  --soft: #f6f7f9;
+  --tint: #eef1f6;
+  --ink: #1a1d24;
+  --ink-2: #555b68;
+  --ink-3: #6b7280;
+  --line: #e1e4ea;
+  --line-2: #d3d8e0;
+  --navy: #1e2a4a;
+
+  --floor: #eceef1;
+  --walk: #ffffff;
+  --aca: #dfe7fb;  --aca-side: #b9c8ef; --aca-mark: #3c64d8;
+  --fac: #d5efe7;  --fac-side: #a6d9c9; --fac-mark: #0f7a65;
+  --etc: #e2e4e8;  --etc-side: #cbcfd6;
+  --sel: #ffd45c;  --sel-side: #e5b22c;
+
+  --here: #d7373d;
+  --notice: #a34f00;
+  --notice-icon: #c25e00;
+  --notice-bg: #fff3e4;
+
+  --font-ui: "Gothic A1", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-num: "Outfit", "Gothic A1", system-ui, sans-serif;
+
+  --r: 4px;
+  --r-sm: 3px;
+  --gap: clamp(10px, 0.85vw, 16px);
+}
+
+html { height: 100%; box-sizing: border-box; }
+body {
+  height: 100%; margin: 0; background: var(--page); color: var(--ink);
+  font-family: var(--font-ui); font-size: clamp(15px, 1.02vw, 19px); line-height: 1.5;
+  padding: 14px 16px; box-sizing: border-box; overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#app { height: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--aca-mark); outline-offset: 2px; }
+
+/* 번호 배지: 지도 이름표, 건물 목록, 선택 카드에서 같이 쓴다 */
+.badge-num {
+  font-family: var(--font-num); font-weight: 700; color: #fff; border-radius: var(--r-sm);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.badge-num.aca { background: var(--aca-mark); }
+.badge-num.fac { background: var(--fac-mark); }
+
+/* ── Leaflet이 직접 만드는 지도 요소 (컴포넌트 밖이라 전역으로 둔다) ──
+   읽기 순서: 캠퍼스(흰 면) > 건물(진한 단색) > 길(얇은 회색) > 이름표(작게, 겹치면 숨김).
+   --floor·--walk·--aca 등은 검색 화면의 작은 지도(MiniMap)가 그대로 쓴다. */
+:root {
+  --map-out: #f1efea;      /* 캠퍼스 바깥 */
+  --map-campus: #ffffff;   /* 캠퍼스 안 */
+  --map-edge: #e0605a;     /* 캠퍼스 경계 점선 */
+  --map-walk: #c9cdd4;     /* 보행로 */
+  --mb-aca: #bccaee;  --mb-aca-line: #9aaee3;
+  --mb-fac: #a8d8c7;  --mb-fac-line: #7fc2ab;
+  --mb-etc: #d9d3c7;  --mb-etc-line: #c2baab;
+  --mb-sel: #ffd45c;  --mb-sel-line: #d9a21b;
+}
+.leaflet-container { background: var(--map-out); font-family: var(--font-ui); outline: none; }
+.campus-area { fill: var(--map-campus); fill-opacity: 1; stroke: var(--map-edge); stroke-dasharray: 7 7; }
+.walk { stroke: var(--map-walk); fill: none; }
+.b-aca, .b-fac, .b-etc, .b-sel { fill-opacity: 1; stroke-width: 1; }
+.b-aca { fill: var(--mb-aca); stroke: var(--mb-aca-line); }
+.b-fac { fill: var(--mb-fac); stroke: var(--mb-fac-line); }
+.b-etc { fill: var(--mb-etc); stroke: var(--mb-etc-line); }
+.b-sel { fill: var(--mb-sel) !important; stroke: var(--mb-sel-line) !important; stroke-width: 2 !important; }
+
+/* 이름표: 전체 보기에서는 번호 배지만, 확대하면 번호 + 이름. 겹치면 .lbl-hide 로 숨긴다 */
+.leaflet-tooltip.lbl { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.leaflet-tooltip.lbl::before { display: none; }
+.lbl-hide { visibility: hidden; }
+.lbl .pin { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* 지도 번호: 오른쪽 건물 목록과 같은 사각 배지 (분류색 바탕 + 흰 숫자 + 얇은 흰 테두리) */
+.lbl .num {
+  min-width: 20px; height: 20px; padding: 0 3px; border-radius: var(--r-sm);
+  display: inline-grid; place-items: center; flex-shrink: 0;
+  font-family: var(--font-num); font-size: 11.5px; font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums; color: #fff;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.lbl .num.aca { background: var(--aca-mark); }
+.lbl .num.fac { background: var(--fac-mark); }
+.lbl-sel .num { transform: scale(1.2); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--mb-sel-line); }
+.lbl .t {
+  font-size: 13px; font-weight: 700; color: #2b2f38; letter-spacing: -0.03em; line-height: 1.2;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff;
+}
+.lbl .t.etc { font-size: 11.5px; font-weight: 600; color: #6b665c; }
+.lbl-sel .t { font-size: 14px; }
+.zoom-far .lbl .t { display: none; }           /* 번호 없는 건물은 이름표 자체가 사라진다 */
+.zoom-far .lbl-sel .t { display: inline; }      /* 고른 건물은 멀리서도 이름까지 */
+
+.here { position: relative; width: 0; height: 0; }
+.here .pulse {
+  position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(215, 55, 61, .2); animation: here-pulse 2.2s ease-out infinite;
+}
+.here .pinhead { position: absolute; left: -11px; top: -30px; width: 22px; height: 27px; }
+.here .flag {
+  position: absolute; left: 50%; top: -52px; transform: translateX(-50%); white-space: nowrap;
+  background: var(--here); color: #fff; font-weight: 800; font-size: 11px; line-height: 1.3; letter-spacing: -0.01em;
+  padding: 2px 7px; border-radius: var(--r-sm);
+}
+.here .flag::after {
+  content: ""; position: absolute; left: 50%; bottom: -3px; width: 6px; height: 6px;
+  background: var(--here); transform: translateX(-50%) rotate(45deg);
+}
+@keyframes here-pulse { 0% { transform: scale(.5); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .here .pulse { animation: none; } }
+
+/* ── 검색·공지 화면 공통 ── */
+/* 검색어와 맞는 부분 */
+mark.hl { background: #ffe58f; color: inherit; padding: 0 2px; border-radius: 2px; }
+
+/* 분반의 '오늘' 상태 표시 */
+.chip-st {
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+  border-radius: var(--r-sm); font-weight: 800; line-height: 1;
+}
+.chip-st.now { background: #d5efe7; color: #0b5e4e; }
+.chip-st.later, .chip-st.day { background: #fff3e4; color: #8a4300; }
+.chip-st.done, .chip-st.none { background: #eceef1; color: #3f4552; }
+
+/* 1920×1080 화면 틀 안의 번호 배지 크기는 각 화면에서 정한다 */
+.stage .badge-num { line-height: 1; }

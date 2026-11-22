@@ -1,0 +1,229 @@
+<script>
+  // 캠퍼스 안내도: Leaflet으로 건물·보행로를 그리고 현위치와 선택한 건물을 표시한다.
+  // 부모는 bind:this 로 받아 fitCampus / flyToHere / flyToBuilding 을 부를 수 있다.
+  import { onMount } from 'svelte';
+  import L from 'leaflet';
+  import { CAMPUS } from '../lib/campus-data.js';
+  import { CAMPUS_OUTLINE } from '../lib/campus-outline.js';
+  import { labelPoint } from '../lib/label-point.js';
+  import { BUILDINGS } from '../lib/buildings.js';
+  import { ui, selectBuilding } from '../lib/ui.svelte.js';
+
+  /** @type {{ kiosk: {location:{latitude:number,longitude:number}} | null }} */
+  let { kiosk = null } = $props();
+
+  const ll = ([lng, lat]) => [lat, lng]; // GeoJSON [경도, 위도] → Leaflet [위도, 경도]
+  const [W, S, E, N] = CAMPUS.bbox;
+  const campusBounds = L.latLngBounds([S, W], [N, E]);
+  const outlineLL = CAMPUS_OUTLINE.map(ll);
+  const outlineBounds = L.latLngBounds(outlineLL);
+
+  // 고리 넓이 (정렬용 상대값)
+  const areaOf = (ring) => Math.abs(ring.reduce((a, [x1, y1], i) => {
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    return a + x1 * y2 - x2 * y1;
+  }, 0));
+
+  let el;
+  let map = $state.raw(null);
+  let zoomFar = $state(false);
+  const polys = new Map(); // 건물 번호 → Leaflet 폴리곤
+  const labels = [];       // { id, tip, rank } — rank가 작을수록 먼저 자리를 차지
+
+  export function fitCampus(animate = false) {
+    map?.fitBounds(outlineBounds, { paddingTopLeft: [24, 24], paddingBottomRight: [80, 24], animate });
+  }
+  export function flyToHere() {
+    if (map && kiosk) map.flyTo([kiosk.location.latitude, kiosk.location.longitude], 18.25, { duration: 0.6 });
+  }
+  export function flyToBuilding(id) {
+    const p = polys.get(id);
+    if (map && p) map.flyTo(p.getBounds().getCenter(), Math.max(map.getZoom(), 18), { duration: 0.6 });
+  }
+
+  onMount(() => {
+    const m = L.map(el, {
+      zoomControl: false,
+      attributionControl: false,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      minZoom: 15.5,
+      maxZoom: 20,
+      maxBounds: campusBounds.pad(0.35),
+      maxBoundsViscosity: 0.9,
+      renderer: L.svg({ padding: 0.6 })
+    });
+
+    // 캠퍼스 면: 흰 바탕 + 빨간 점선 경계 (보행로·건물에서 계산한 근사 경계)
+    L.polygon(outlineLL, { className: 'campus-area', weight: 2, interactive: false }).addTo(m);
+
+    // 보행로: 얇은 회색 선 (경로 안내 파란 선이 돋보이도록 배경 역할만)
+    const walk = L.polyline(CAMPUS.edges.map((e) => e[3].map(ll)), {
+      className: 'walk', weight: 2, lineCap: 'round', lineJoin: 'round', interactive: false
+    }).addTo(m);
+
+    // 이름표는 건물 무게중심이 아니라 건물 안에서 가장 깊숙한 점에 단다 (ㄱ자 건물에서 가장자리에 걸리지 않게)
+    const tip = (ring, html) => L.tooltip({ permanent: true, direction: 'center', className: 'lbl', interactive: false })
+      .setLatLng(ll(labelPoint(ring))).setContent(html).addTo(m);
+
+    // 번호 없는 건물 (베이지). 이름이 있으면 작은 회색 글씨
+    for (const [id, name, ring] of CAMPUS.buildings) {
+      if (id) continue;
+      const poly = L.polygon(ring.map(ll), { className: 'b-etc', weight: 1, interactive: false }).addTo(m);
+      if (name && name !== 'null') {
+        const t = tip(ring, `<div class="pin"><span class="t etc">${name.replace(/^서울시립대학교\s*/, '')}</span></div>`);
+        labels.push({ id: null, tip: t, rank: 3e6 - areaOf(ring) * 1e9 });
+      }
+    }
+    // 번호 있는 건물 (분류색 + 이름, 확대하면 번호 배지)
+    for (const b of BUILDINGS) {
+      const poly = L.polygon(b.ring.map(ll), { className: 'b-' + b.cat.cls, weight: 1 }).addTo(m);
+      const t = tip(b.ring, `<div class="pin"><span class="num ${b.cat.cls}">${b.id}</span><span class="t">${b.short}</span></div>`);
+      poly.on('click', () => selectBuilding(b.id));
+      polys.set(b.id, poly);
+      labels.push({ id: b.id, tip: t, rank: (b.cat.cls === 'fac' ? 1e6 : 2e6) - areaOf(b.ring) * 1e9 });
+    }
+
+    const onZoom = () => {
+      const z = m.getZoom();
+      zoomFar = z < 17.75; // 전체 보기에서는 번호만, 확대하면 이름까지
+      walk.setStyle({ weight: Math.max(2, Math.min(6, (z - 15.5) * 1.8)) });
+      requestAnimationFrame(declutter);
+    };
+    m.on('zoomend', onZoom);
+
+    map = m;
+    fitCampus(false);
+    onZoom();
+
+    const ro = new ResizeObserver(() => m.invalidateSize());
+    ro.observe(el);
+    return () => { ro.disconnect(); m.remove(); map = null; };
+  });
+
+  // 이름표 겹침 정리: 선택한 건물 > 주요 시설 > 큰 건물 순으로 자리를 주고, 겹치는 것은 숨긴다
+  function declutter() {
+    if (!map) return;
+    const kept = [];
+    const order = [...labels].sort((a, b) =>
+      (a.id && a.id === ui.selectedId ? -1e9 : a.rank) - (b.id && b.id === ui.selectedId ? -1e9 : b.rank));
+    for (const l of order) {
+      const el = l.tip.getElement();
+      if (!el) continue;
+      el.classList.remove('lbl-hide');
+      el.classList.toggle('lbl-sel', !!l.id && l.id === ui.selectedId);
+      // 이름이 보이고 숨는 데 따라 폭이 바뀌므로, 가운데 정렬 위치를 지금 폭으로 다시 잡는다
+      l.tip.update();
+      const r = el.getBoundingClientRect();
+      const hit = kept.some((k) => r.left < k.right + 3 && r.right > k.left - 3 && r.top < k.bottom + 2 && r.bottom > k.top - 2);
+      if (hit) el.classList.add('lbl-hide');
+      else kept.push(r);
+    }
+  }
+
+  // 현위치 핀
+  $effect(() => {
+    if (!map || !kiosk) return;
+    const icon = L.divIcon({
+      className: '',
+      iconSize: [0, 0],
+      html:
+        '<div class="here"><span class="pulse"></span>' +
+        '<svg class="pinhead" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 53C22 53 4 33 4 20a18 18 0 0 1 36 0c0 13-18 33-18 33z" fill="#d7373d" stroke="#fff" stroke-width="3"/><circle cx="22" cy="20" r="7" fill="#fff"/></svg>' +
+        '<span class="flag">현위치</span></div>'
+    });
+    const marker = L.marker([kiosk.location.latitude, kiosk.location.longitude], {
+      icon, keyboard: false, interactive: false, zIndexOffset: 1000
+    }).addTo(map);
+    return () => marker.remove();
+  });
+
+  // 길안내 경로: 흰 테두리 + 파란 선, 출발·도착 점. 경로 전체가 보이게 지도를 맞춘다.
+  $effect(() => {
+    const r = ui.route;
+    if (!map || !r || r.coords.length < 2) return;
+    const opts = { lineCap: 'round', lineJoin: 'round', interactive: false };
+    const layer = L.layerGroup([
+      L.polyline(r.coords, { ...opts, className: 'route-casing', weight: 13 }),
+      L.polyline(r.coords, { ...opts, className: 'route-line', weight: 7 }),
+      L.circleMarker(r.coords[0], { className: 'route-end', radius: 7, weight: 3, interactive: false }),
+      L.circleMarker(r.coords[r.coords.length - 1], { className: 'route-end', radius: 7, weight: 3, interactive: false })
+    ]).addTo(map);
+    map.flyToBounds(L.latLngBounds(r.coords), { padding: [90, 90], maxZoom: 18.5, duration: 0.6 });
+    return () => layer.remove();
+  });
+
+  // 선택한 건물 노란색 표시
+  $effect(() => {
+    const id = ui.selectedId;
+    if (!map || !id) return;
+    const poly = polys.get(id);
+    poly?.getElement()?.classList.add('b-sel');
+    labels.find((l) => l.id === id)?.tip.bringToFront();
+    poly?.bringToFront();
+    requestAnimationFrame(declutter);
+    return () => { poly?.getElement()?.classList.remove('b-sel'); requestAnimationFrame(declutter); };
+  });
+</script>
+
+<div class="map" class:zoom-far={zoomFar} bind:this={el} role="application" aria-label="캠퍼스 안내도. 건물을 누르면 정보가 나옵니다."></div>
+
+<div class="map-title">
+  <div class="legend" aria-label="범례">
+    <div><i class="sw here"></i>현위치</div>
+    <div><i class="sw fac"></i>주요 시설</div>
+    <div><i class="sw aca"></i>강의·연구동</div>
+    <div><i class="sw etc"></i>기타 건물</div>
+    <div><i class="sw edge"></i>캠퍼스 경계</div>
+  </div>
+</div>
+
+<div class="tools" role="group" aria-label="지도 조작">
+  <button type="button" aria-label="확대" onclick={() => map?.zoomIn(0.75)}>
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+  </button>
+  <button type="button" aria-label="축소" onclick={() => map?.zoomOut(0.75)}>
+    <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+  </button>
+  <button type="button" class="here-btn" aria-label="현위치로 이동" onclick={flyToHere}>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7.5" /></svg>
+  </button>
+  <button type="button" aria-label="캠퍼스 전체 보기" onclick={() => fitCampus(true)}>
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+  </button>
+</div>
+
+<style>
+  .map { position: absolute; inset: 0; }
+  .map :global(.route-casing) { stroke: #fff; fill: none; }
+  .map :global(.route-line) { stroke: var(--route, #2563eb); fill: none; }
+  .map :global(.route-end) { stroke: #fff; fill: var(--route, #2563eb); fill-opacity: 1; }
+
+  .map-title { position: absolute; left: 20px; top: 20px; z-index: 800; pointer-events: none; display: flex; flex-direction: column; gap: 12px; }
+
+  .legend {
+    display: flex; flex-direction: column; gap: 8px; width: max-content;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+    padding: 14px 16px; font-size: .84em; font-weight: 600; color: #3f4552;
+  }
+  .legend div { display: flex; align-items: center; gap: 11px; }
+  .sw { width: 20px; height: 15px; border-radius: 2px; flex-shrink: 0; }
+  .sw.aca { background: var(--mb-aca); border: 1px solid var(--mb-aca-line); }
+  .sw.fac { background: var(--mb-fac); border: 1px solid var(--mb-fac-line); }
+  .sw.etc { background: var(--mb-etc); border: 1px solid var(--mb-etc-line); }
+  .sw.edge { height: 0; border-top: 2px dashed var(--map-edge); border-radius: 0; }
+  .sw.here { width: 14px; height: 14px; border-radius: 50%; background: var(--here); margin: 0 3px; }
+
+
+  .tools {
+    position: absolute; right: 20px; bottom: 20px; z-index: 800; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+  }
+  .tools button { width: 3.6em; height: 3.4em; border: 0; background: var(--panel); display: grid; place-items: center; cursor: pointer; }
+  .tools button + button { border-top: 1px solid var(--line); }
+  .tools button:active { background: var(--soft); }
+  .tools svg { width: 1.45em; height: 1.45em; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tools .here-btn svg { stroke: var(--here); }
+
+  @media (max-width: 1100px) { .legend { display: none; } }
+</style>

@@ -1,5 +1,10 @@
 # 서울시립대 교과목 강의실 찾기
 
+## Svelte 프론트엔드
+
+키오스크 화면은 저장소 루트의 `frontend/`에 있습니다. 의존성 설치, 개발 서버와
+빌드는 해당 폴더에서 실행합니다. [프론트엔드 실행 및 API 설정](../frontend/README.md)
+
 ## Flask 백엔드
 
 현재 백엔드는 `project/backend`의 Flask 앱입니다. 저장소 최상위에서 실행합니다.
@@ -53,7 +58,7 @@ WISE 조회를 실행할 때는 학교 API 접속이 필요하며, API 키는 �
 
 ```powershell
 $routeRequest = @{
-    mapVersion = "2026-11-20.1"
+    mapVersion = "2026-11-23.2"
     origin = @{ kind = "node"; nodeId = 38 }
     destination = @{ kind = "node"; nodeId = 44 }
     preferences = @{ avoidStairs = $true }
@@ -67,7 +72,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/v1/routes?includeGeom
 
 `project/.env`의 설정 이름과 기본값은 `.env.example`에 정리했습니다.
 Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
-`WISE_CACHE_TTL_SECONDS`, `RATE_LIMIT_PER_MINUTE`를 읽고 같은 이름의 시스템 환경변수를 우선합니다.
+`WISE_CACHE_TTL_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `CORS_ALLOWED_ORIGINS`를 읽고 같은 이름의 시스템 환경변수를 우선합니다.
 기존 `.env`에 `apiKey`만 있어도 2026년 2학기·30초 타임아웃·24시간 캐시로 동작합니다.
 설정 학기의 카탈로그가 없으면 다른 학기 카탈로그를 사용하지 않고, 분반 조회 시 WISE에 문의합니다.
 
@@ -80,14 +85,17 @@ Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
 정보기술관은 명세의 `19`로 통일했습니다. 기존 출입구 원본의 번호 `20`은 보존하고 API 매핑에서 교정했습니다.
 24개 건물을 저장 지도와 연결했습니다. 생활관 `22`는 식별 가능한 Polygon과 중심 좌표가 없어
 현재 건물 목록에 포함되지 않습니다. 위치 데이터 보완이 필요합니다.
-정보기술관 출입구 3곳은 위치 미검증·개방 상태 불명·그래프 미연결입니다.
-등록된 키오스크와 공지는 없어 키오스크 조회는 404, 공지는 빈 배열을 반환합니다.
-배봉관·창공관·시대인재관·중앙도서관·음악관의 출입구 9곳을 보행 그래프에 연결했습니다.
+정보기술관의 서측·중정측·북측 출입구를 보행 그래프에 연결했습니다. 출입구 접근 구간과 개방 상태는 현장 미확인입니다.
+`kiosk-01`은 보행 그래프의 38번 포인트에 등록되어 있습니다. 공지 목록의 `[샘플]` 항목은 게시 기간과 대상 필터 확인용입니다.
+`GET /v1/notices`로 전체 대상 공지를, `GET /v1/notices?kioskId=kiosk-01`로 전체 대상과 해당 키오스크 공지를 확인합니다.
+배봉관·창공관·시대인재관·중앙도서관·음악관의 출입구 10곳을 보행 그래프에 연결했습니다.
 출입구까지의 접근 구간은 피난 안내도와 지도에서 추정했으며 위치와 개방 상태는 현장 미확인입니다.
+미디어관·인문학관·대강당·자연과학관의 피난 안내도를 바탕으로 14곳을 표기했습니다. 이 중 인접 보행로와 연결할 수 있는 9곳을 길찾기에 사용합니다.
+사용자가 제공한 학생회관 출입구 2곳과 창의혁신관 출입구 3곳을 보행 그래프에 연결했습니다.
 연결점이 없는 건물은 422 `NO_ROUTING_NODE`를 반환합니다.
 
 `routingNodeIds`는 건물의 도착점, `entrances[].connectedNodeId`는 실제로 연결된 출입구의 포인트입니다.
-보행 연결을 확인한 뒤 등록합니다. `kiosks`는 OpenAPI의 Kiosk, `notices`는 Notice 스키마를 따릅니다.
+보행 연결을 확인한 뒤 등록합니다. `notices`는 OpenAPI의 Notice 스키마를 따릅니다.
 설정·지도를 변경한 뒤 서버를 재시작하세요.
 그래프 번호나 연결 데이터를 바꿔 배포할 때는 `map_graph.json`과 `backend_config.json`의
 `mapVersion`을 함께 올리고 관련 지도를 하나의 묶음으로 배포하세요.
@@ -97,6 +105,36 @@ Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
 확인 데이터 부족·계단 없는 경로 부재 시 일반 경로와 미적용 이유를 반환합니다. 실내 경로는 없습니다.
 모든 오류는 `application/problem+json`과 `X-Request-Id`에 대응합니다.
 기본 IP별 요청 한도는 분당 120회이며 `/v1/health`는 제외합니다.
+
+### 프론트엔드 CORS 설정
+
+프론트엔드와 백엔드의 출처가 다르면 `project/.env`의 `CORS_ALLOWED_ORIGINS`에 프론트엔드 주소를 넣고
+백엔드를 재시작합니다. 여러 주소는 쉼표로 구분하며 스킴·호스트·포트를 브라우저 주소와 맞춥니다.
+
+```dotenv
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+목록이 비어 있으면 교차 출처를 허용하지 않습니다. 등록된 출처는 `/v1/` API의 JSON 요청과
+`If-None-Match`를 보낼 수 있고, 응답의 `ETag`, `X-Request-Id`, `Retry-After`를 읽을 수 있습니다.
+다른 기기에서 백엔드에 접속하는 경우 서버 주소도 해당 기기에서 접근할 수 있어야 합니다.
+
+### 키오스크 설치 위치 설정
+
+`GET /v1/map/graph` 응답의 `nodes[].id`에서 설치 위치에 해당하는 보행 포인트 번호를 고릅니다.
+아래 예시는 `kiosk-01`을 38번 포인트에 등록합니다. 같은 ID로 다시 실행하면 설치 위치를 변경합니다.
+
+```powershell
+.venv/Scripts/python.exe -m flask --app project.backend set-kiosk kiosk-01 38 --name "키오스크 01"
+```
+
+명령은 `backend_config.json`의 `kiosks`에 ID, 표시 이름, `nodeId`를 저장합니다. 백엔드를 재시작하면
+`GET /v1/kiosks/kiosk-01`에서 해당 포인트 번호와 표시 좌표를 확인할 수 있습니다.
+기존 설정에 표시용 `location`이 있으면 읽을 때 그 좌표를 사용하며, 위 명령으로 위치를 지정하면 새 포인트 좌표를 사용합니다.
+
+`POST /v1/routes`에는 현재 `mapVersion`과 `origin = @{ kind = "kiosk"; kioskId = "kiosk-01" }`을 보냅니다.
+서버가 등록된 번호를 출발 노드로 사용합니다. 호출자가 번호를 직접 전달할 때는
+`origin = @{ kind = "node"; nodeId = 38 }`을 사용합니다.
 
 ### 테스트
 
@@ -118,12 +156,13 @@ ETag와 배포 파일 해시를 검증합니다.
 
 ## 다른 환경에서 이어가기
 
-새 환경에서는 이 저장소를 clone한 뒤 위의 Flask 설치·실행 절차를 따르세요. 실제 API 키는 `project/.env.example`을 참고해 별도로 설정합니다. 이전 압축 보관본의 Git bundle·채팅 기록·보고서와 임시 출력은 이 저장소에 포함하지 않습니다.
+새 환경에서는 이 저장소를 복제한 뒤 루트 README의 실행 절차를 따르세요. 실제 API 키는 `project/.env.example`을 참고해 별도로 설정합니다. [프론트엔드와 백엔드 실행](../README.md#로컬-실행)
 
 ## 폴더 구성
 
-최상위의 `run_gui.cmd`, `run_map.cmd`, `run_leaflet.cmd`를 실행합니다.
+Flask API는 최상위의 `run_backend.cmd`로 실행합니다. 기존 교과목 GUI와 지도 도구는 `run_gui.cmd`, `run_map.cmd`, `run_leaflet.cmd`에서 실행합니다.
 
+- `frontend/`의 Svelte 키오스크 화면
 - `project/`: Python 소스, HTML, 테스트 및 갱신 스크립트
 - `project/data/`: 교과목 목록, 지도, 출입구 및 경로 검증 데이터
 - `project/.env`: API 키 (Git 제외)
@@ -139,7 +178,7 @@ ETag와 배포 파일 해시를 검증합니다.
 
 동남쪽 돌출 부지는 위도 37.5824559 부근에서 연결한 안내용 경계로 제외했습니다. 원본은 `data/campus_map_osm_original.json`에 보관합니다. `campus_routing.py`를 실행하면 경계를 재생성하고 연결성 테스트 보고서를 저장합니다. OSM 갱신 스크립트도 이 변경을 다시 적용합니다.
 
-배봉관·창공관·시대인재관·중앙도서관·음악관을 도착지로 클릭하면 백엔드와 같은 그래프로 경로를 계산합니다. 지도에서 고른 출발점을 가까운 보행로에 투영한 뒤, 출입구까지 이어지는 전체 보행 거리가 가장 짧은 경로를 표시합니다. 경로선은 선택된 출입구에서 끝납니다.
+보행로에 출입구를 연결한 건물을 도착지로 클릭하면 백엔드와 같은 그래프로 경로를 계산합니다. 지도에서 고른 출발점을 가까운 보행로에 투영한 뒤, 출입구까지 이어지는 전체 보행 거리가 가장 짧은 경로를 표시합니다. 경로선은 선택된 출입구에서 끝납니다.
 
 지도 좌표 두 곳을 선택하는 경로는 OSM 보행로의 동일 좌표를 연결해 계산합니다. 현재 표시 분류용 layer가 OSM 원래 layer를 덮어쓰므로 고도 레벨별 연결 분리를 보장하지 못합니다. 좌표 선택점은 70m 이내의 가장 가까운 길 꼭짓점에 맞춥니다. 클릭한 점에서 보행로까지의 오프셋은 별도로 표시합니다. 계단이 포함될 수 있습니다. 자세한 한계와 정보기술관 번호 불일치는 [현재 데이터 범위](#설정과-현재-데이터-범위)을 확인하세요.
 
