@@ -8,6 +8,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 from threading import Lock
+from urllib.parse import urlsplit
 
 from .data import CampusData
 from .errors import ApiError
@@ -15,6 +16,26 @@ from .routing import Router
 from .wise import WiseService
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _cors_origins(value):
+    origins = set()
+    for entry in value.split(","):
+        origin = entry.strip()
+        if not origin:
+            continue
+        origin = origin.removesuffix("/")
+        try:
+            url = urlsplit(origin)
+            port = url.port
+        except ValueError as exc:
+            raise ValueError("CORS_ALLOWED_ORIGINS must contain HTTP(S) origins") from exc
+        if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
+                or (port is not None and port == 0) or origin != f"{url.scheme}://{url.netloc}"
+                or any(ch.isspace() for ch in origin) or "*" in origin):
+            raise ValueError("CORS_ALLOWED_ORIGINS must contain HTTP(S) origins without paths or wildcards")
+        origins.add(origin)
+    return origins
 
 
 def create_app(config=None):
@@ -35,6 +56,7 @@ def create_app(config=None):
         WISE_TIMEOUT_SECONDS=float(setting("WISE_TIMEOUT_SECONDS", "30")),
         WISE_CACHE_TTL_SECONDS=float(setting("WISE_CACHE_TTL_SECONDS", "86400")),
         RATE_LIMIT_PER_MINUTE=int(setting("RATE_LIMIT_PER_MINUTE", "120")),
+        CORS_ALLOWED_ORIGINS=setting("CORS_ALLOWED_ORIGINS", ""),
         MAX_CONTENT_LENGTH=65536,
     )
     if config:
@@ -46,6 +68,8 @@ def create_app(config=None):
             raise ValueError(f"{name} must be a positive finite number")
     if app.config["RATE_LIMIT_PER_MINUTE"] < 0:
         raise ValueError("RATE_LIMIT_PER_MINUTE must be nonnegative")
+    allowed_origins = _cors_origins(app.config["CORS_ALLOWED_ORIGINS"])
+    api_methods = {"GET", "HEAD", "POST"}
     campus = CampusData(app.config["DATA_ROOT"], app.config["ACTIVE_YEAR"], app.config["ACTIVE_TERM"])
     app.extensions["campus"] = campus
     app.extensions["router"] = Router(campus)
@@ -56,8 +80,20 @@ def create_app(config=None):
     @app.before_request
     def prepare_request():
         g.request_id = uuid.uuid4().hex
+        g.cors_origin = None
+        g.cors_methods = ()
+        if not request.path.startswith("/v1/"):
+            return
+        origin = request.headers.get("Origin")
+        if origin in allowed_origins:
+            g.cors_origin = origin
+            if request.method == "OPTIONS" and request.url_rule is not None:
+                methods = api_methods & request.url_rule.methods
+                if request.headers.get("Access-Control-Request-Method") in methods:
+                    g.cors_methods = sorted(methods)
+                    return
         limit = app.config["RATE_LIMIT_PER_MINUTE"]
-        if not limit or request.path == "/v1/health" or not request.path.startswith("/v1/"):
+        if not limit or request.path == "/v1/health":
             return
         now = time.monotonic()
         with limits_lock:
@@ -73,8 +109,16 @@ def create_app(config=None):
             q.append(now)
 
     @app.after_request
-    def request_id_header(response):
+    def response_headers(response):
         response.headers["X-Request-Id"] = g.request_id
+        if allowed_origins and request.path.startswith("/v1/"):
+            response.vary.add("Origin")
+        if g.cors_origin is not None:
+            response.headers["Access-Control-Allow-Origin"] = g.cors_origin
+            response.headers["Access-Control-Expose-Headers"] = "ETag, X-Request-Id, Retry-After"
+            if g.cors_methods:
+                response.headers["Access-Control-Allow-Methods"] = ", ".join(g.cors_methods)
+                response.headers["Access-Control-Allow-Headers"] = "Content-Type, If-None-Match"
         return response
 
     @app.errorhandler(ApiError)
@@ -115,4 +159,6 @@ def create_app(config=None):
     app.register_blueprint(api, url_prefix="/v1")
     from .documentation import register_documentation
     register_documentation(app)
+    from .kiosk_cli import set_kiosk
+    app.cli.add_command(set_kiosk)
     return app

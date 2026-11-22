@@ -11,6 +11,7 @@ from werkzeug.exceptions import BadRequest
 
 from project.course_catalog import korean_initials, normalize_search_text, _is_subsequence
 from project.uos_api import parse_class_locations
+from .data import KIOSK_ID_PATTERN
 from .errors import invalid, not_found
 
 api = Blueprint("v1", __name__)
@@ -55,7 +56,7 @@ def building_id(value):
 
 
 def kiosk_id(value):
-    if not re.fullmatch(r"[a-z0-9-]{1,40}", value):
+    if not KIOSK_ID_PATTERN.fullmatch(value):
         invalid("kioskId", "영문 소문자·숫자·하이픈 1~40자를 입력하세요.")
     return value
 

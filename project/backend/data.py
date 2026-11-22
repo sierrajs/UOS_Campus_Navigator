@@ -2,12 +2,16 @@
 
 import copy
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
 from project.course_catalog import CourseCatalog
 from project.uos_api import CAMPUS_BUILDINGS
 from .errors import not_found
+
+
+KIOSK_ID_PATTERN = re.compile(r"[a-z0-9-]{1,40}")
 
 
 def read_json(path):
@@ -47,7 +51,7 @@ class CampusData:
                 "geometry": f["geometry"], "routingNodeIds": config.get("routingNodeIds", []),
             }
         self.entrances = copy.deepcopy(self.mapping.get("entrances", []))
-        self.kiosks = {k["id"]: k for k in self.mapping.get("kiosks", [])}
+        self.kiosks = self._load_kiosks()
         self.notices = self.mapping.get("notices", [])
         self._validate_connections()
         for bid, b in self.buildings.items():
@@ -56,6 +60,25 @@ class CampusData:
                 e["connectedNodeId"] for e in self.entrances
                 if e["buildingId"] == bid and e.get("connectedNodeId") is not None})
             b["routable"] = bool(self.open_nodes(bid))
+
+    def _load_kiosks(self):
+        kiosks = {}
+        for record in self.mapping.get("kiosks", []):
+            kiosk = copy.deepcopy(record)
+            kid = kiosk["id"]
+            if not isinstance(kid, str) or not KIOSK_ID_PATTERN.fullmatch(kid):
+                raise ValueError(f"Invalid kiosk ID: {kid!r}")
+            if kid in kiosks:
+                raise ValueError(f"Duplicate kiosk ID: {kid}")
+            nid = kiosk.get("nodeId")
+            if nid is not None:
+                if type(nid) is not int or nid not in self.nodes:
+                    raise ValueError(f"Unknown kiosk node: {kid} ({nid!r})")
+                if "location" not in kiosk:
+                    node = self.nodes[nid]
+                    kiosk["location"] = {key: node[key] for key in ("latitude", "longitude")}
+            kiosks[kid] = kiosk
+        return kiosks
 
     def _validate_connections(self):
         for b in self.buildings.values():
@@ -67,9 +90,6 @@ class CampusData:
             if e.get("connectedNodeId") is not None and e["connectedNodeId"] not in self.nodes:
                 raise ValueError("Unknown entrance node")
             datetime.fromisoformat(e["updatedAt"])
-        for k in self.kiosks.values():
-            if k.get("nodeId") is not None and k["nodeId"] not in self.nodes:
-                raise ValueError("Unknown kiosk node")
         for n in self.notices:
             for field in ("startsAt", "endsAt", "updatedAt"):
                 if n.get(field) and datetime.fromisoformat(n[field]).utcoffset() is None:

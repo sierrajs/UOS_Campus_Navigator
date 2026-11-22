@@ -1,11 +1,13 @@
 """Offline API contracts and routing behavior; never uses the real .env key."""
 
 import hashlib
+import shutil
 import unittest
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -182,7 +184,7 @@ class BackendTests(unittest.TestCase):
                 self.assertTrue(body["items"])
         r = self.client.get("/v1/search?type=building&q=19").json
         self.assertEqual(r["items"][0]["building"]["name"], "정보기술관")
-        self.assertFalse(r["items"][0]["building"]["routable"])
+        self.assertTrue(r["items"][0]["building"]["routable"])
 
     def test_sections_group_multiple_meetings_and_cache(self):
         first = self.client.get("/v1/courses/sections?name=창공기설")
@@ -198,6 +200,25 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(body["cachedAt"], again["cachedAt"])
         self.assertEqual(self.upstream.calls, {"timetable": 1, "rooms": 1})
         self.assertTrue(self.client.get("/v1/health").json["wiseApiReachable"])
+
+    def test_data_communications_section_can_route_from_kiosk(self):
+        rows = [{"SUBJECT_NO": "test-data", "SUBJECT_NM": "데이터통신", "DVCL_NO": "01",
+                 "CLASS_NM": "금[6,7,8]/19-112"}]
+        with patch.object(self.upstream, "timetable_rows", return_value=rows):
+            response = self.client.get("/v1/courses/sections", query_string={"name": "데이터통신"})
+        meeting = self.contract(response, "/courses/sections")["sections"][0]["meetings"][0]
+        self.assertEqual(meeting["room"], "112")
+        self.assertEqual(meeting["building"], {"id": "19", "name": "정보기술관", "routable": True})
+
+        route = self.contract(self.request_route(
+            origin={"kind": "kiosk", "kioskId": "kiosk-01"},
+            destination={"kind": "building", "buildingId": meeting["building"]["id"], "room": meeting["room"]},
+        ), "/routes", "post")
+        self.assertEqual(route["nodeIds"][0], 38)
+        entrance = next(e for e in self.data.entrances if e["id"] == route["destinationEntranceId"])
+        self.assertEqual(entrance["buildingId"], "19")
+        location = entrance["location"]
+        self.assertEqual(route["geometry"]["coordinates"][-1], [location["longitude"], location["latitude"]])
 
     def test_new_course_falls_back_to_wise_subject_search(self):
         body = self.contract(self.client.get("/v1/courses/sections?name=신규테스트과목"), "/courses/sections")
@@ -249,12 +270,12 @@ class BackendTests(unittest.TestCase):
         self.assertTrue(all(f["properties"]["buildingId"] for f in local))
         self.assertGreater(len(context), len(local))
 
-    def test_corrected_entrances_are_not_falsely_connected_or_verified(self):
+    def test_information_technology_entrances_remain_unverified(self):
         body = self.client.get("/v1/buildings/19/entrances").json
         self.assertEqual(len(body["items"]), 3)
         for e in body["items"]:
             self.assertEqual(e["buildingId"], "19")
-            self.assertIsNone(e["connectedNodeId"])
+            self.assertIn(e["connectedNodeId"], self.data.nodes)
             self.assertEqual(e["verificationStatus"], "unverified")
 
     def test_mapped_building_routes_reach_the_shortest_entrance(self):
@@ -263,18 +284,25 @@ class BackendTests(unittest.TestCase):
         mapped = read_json(ROOT / "project/data/building_entrances.json")
         building_ids = {b["osmId"]: bid for bid, b in self.data.buildings.items()}
         changgong_choices = set()
-        for building in mapped["additional_buildings"]:
+        groups = [{**mapped["building"], "points": mapped["points"]}, *mapped["additional_buildings"]]
+        for building in groups:
             bid = building_ids[building["osm_id"]]
             items = self.client.get(f"/v1/buildings/{bid}/entrances").json["items"]
             by_id = {item["id"]: item for item in items}
             for point in building["points"]:
-                location = by_id[point["id"]]["location"]
+                item = by_id[point["id"]]
+                location = item["location"]
                 self.assertEqual(point["coordinates"], [location["longitude"], location["latitude"]])
+                if item["connectedNodeId"] is not None:
+                    node = self.data.nodes[item["connectedNodeId"]]
+                    self.assertEqual(point["coordinates"], [node["longitude"], node["latitude"]])
+            candidates = [item for item in items if item["connectedNodeId"] is not None]
+            self.assertTrue(candidates, building["name"])
             for start in (24, 27, 60):
                 with self.subTest(building=bid, start=start):
                     alternatives = {
                         item["id"]: self.request_route(start, item["connectedNodeId"]).json["distanceM"]
-                        for item in items
+                        for item in candidates
                     }
                     result = self.contract(self.request_route(start, destination={
                         "kind": "building", "buildingId": bid,
@@ -336,10 +364,51 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(len(body["geometry"]["coordinates"]), 2)
 
     def test_unregistered_and_missing_destinations(self):
-        response = self.request_route(destination={"kind": "building", "buildingId": "19"})
+        response = self.request_route(destination={"kind": "building", "buildingId": "1"})
         self.assertEqual(self.contract(response, "/routes", "post", 422)["code"], "NO_ROUTING_NODE")
-        self.contract(self.request_route(destination={"kind": "kiosk", "kioskId": "kiosk-01"}), "/routes", "post", 404)
+        missing_kiosk = "missing-kiosk-test"
+        self.data.kiosks.pop(missing_kiosk, None)
+        self.contract(self.request_route(destination={"kind": "kiosk", "kioskId": missing_kiosk}),
+                      "/routes", "post", 404)
         self.contract(self.request_route(end=99999), "/routes", "post", 404)
+
+    def test_set_kiosk_by_node_and_use_it_after_restart(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for relative in ("aaa/map_graph.json", "aaa/uos-campus-navigator.openapi.v1.yaml",
+                             "project/data/campus_map.json",
+                             "project/data/backend_config.json"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / relative, target)
+            config = {**self.app.config, "DATA_ROOT": root}
+            app = create_app(config)
+            runner = app.test_cli_runner()
+            config_file = root / "project/data/backend_config.json"
+            original = config_file.read_bytes()
+            invalid_node = runner.invoke(args=["set-kiosk", "kiosk-node-test", "999999", "--name", "안내"])
+            self.assertNotEqual(invalid_node.exit_code, 0)
+            self.assertEqual(config_file.read_bytes(), original)
+
+            for node_id in (38, 44):
+                update = runner.invoke(args=["set-kiosk", "kiosk-node-test", str(node_id), "--name", "안내"])
+                self.assertEqual(update.exit_code, 0, update.output)
+                restarted_app = create_app(config)
+                client = restarted_app.test_client()
+                campus = restarted_app.extensions["campus"]
+                self.assertEqual(sum(e["id"] == "kiosk-node-test" for e in campus.mapping["kiosks"]), 1)
+                point = campus.nodes[node_id]
+                kiosk = self.contract(client.get("/v1/kiosks/kiosk-node-test"), "/kiosks/{kioskId}")
+                self.assertEqual(kiosk["nodeId"], node_id)
+                self.assertEqual(kiosk["location"], {key: point[key] for key in ("latitude", "longitude")})
+
+                request = {"mapVersion": campus.version,
+                           "origin": {"kind": "kiosk", "kioskId": "kiosk-node-test"},
+                           "destination": {"kind": "building", "buildingId": "13"}}
+                route = self.contract(client.post("/v1/routes?includeGeometry=true", json=request),
+                                      "/routes", "post")
+                self.assertEqual(route["nodeIds"][0], node_id)
+                self.assertEqual(route["geometry"]["coordinates"][0], [point["longitude"], point["latitude"]])
 
     def test_kiosk_and_nearest_usable_building_entrance(self):
         self.small_graph()
@@ -394,6 +463,57 @@ class BackendTests(unittest.TestCase):
                                  (self.client.post("/v1/routes", data="x" * 70000, content_type="application/json"), 413)]:
             self.assertEqual(response.status_code, status)
             self.assertEqual(response.mimetype, "application/problem+json")
+
+    def test_cors_allows_configured_preflight_and_api_responses(self):
+        origin = "http://localhost:5173"
+        second_origin = "https://frontend.example.com"
+        with patch("dotenv.dotenv_values", return_value={"CORS_ALLOWED_ORIGINS": f"{origin}, {second_origin}/"}), \
+                patch.dict("os.environ") as environ:
+            environ.pop("CORS_ALLOWED_ORIGINS", None)
+            app = create_app({"TESTING": True, "WISE_API_KEY": "", "RATE_LIMIT_PER_MINUTE": 1})
+        client = app.test_client()
+        preflight = client.options("/v1/routes", headers={
+            "Origin": origin, "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        })
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(preflight.headers["Access-Control-Allow-Origin"], origin)
+        self.assertEqual(preflight.headers["Access-Control-Allow-Methods"], "POST")
+        self.assertIn("Content-Type", preflight.headers["Access-Control-Allow-Headers"])
+        self.assertIn("If-None-Match", preflight.headers["Access-Control-Allow-Headers"])
+        self.assertIn("Origin", preflight.vary)
+
+        body = {"mapVersion": app.extensions["campus"].version,
+                "origin": {"kind": "node", "nodeId": 38}, "destination": {"kind": "node", "nodeId": 44}}
+        result = client.post("/v1/routes", headers={"Origin": origin}, json=body)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.headers["Access-Control-Allow-Origin"], origin)
+        self.assertIn("X-Request-Id", result.headers["Access-Control-Expose-Headers"])
+        limited = client.post("/v1/routes", headers={"Origin": second_origin}, json=body)
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(limited.headers["Access-Control-Allow-Origin"], second_origin)
+        self.assertIn("Retry-After", limited.headers["Access-Control-Expose-Headers"])
+
+    def test_cors_uses_exact_origins_and_stays_on_api_paths(self):
+        origin = "http://localhost:5173"
+        with patch("dotenv.dotenv_values", return_value={"CORS_ALLOWED_ORIGINS": "https://old.example.com"}), \
+                patch.dict("os.environ", {"CORS_ALLOWED_ORIGINS": origin}):
+            app = create_app({"TESTING": True, "WISE_API_KEY": "", "RATE_LIMIT_PER_MINUTE": 0})
+        client = app.test_client()
+        for other in ("https://old.example.com", "http://127.0.0.1:5173", "http://localhost:5174", "null"):
+            with self.subTest(origin=other):
+                response = client.get("/v1/health", headers={"Origin": other})
+                self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+                self.assertIn("Origin", response.vary)
+        doc = client.get("/openapi.json", headers={"Origin": origin})
+        self.assertNotIn("Access-Control-Allow-Origin", doc.headers)
+        wrong_method = client.options("/v1/routes", headers={
+            "Origin": origin, "Access-Control-Request-Method": "DELETE",
+        })
+        self.assertNotIn("Access-Control-Allow-Methods", wrong_method.headers)
+        disabled = create_app({"WISE_API_KEY": "", "CORS_ALLOWED_ORIGINS": ""}).test_client()
+        response = disabled.get("/v1/health", headers={"Origin": origin})
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)
 
     def test_rate_limit(self):
         self.app.config["RATE_LIMIT_PER_MINUTE"] = 1

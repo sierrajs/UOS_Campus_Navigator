@@ -1,10 +1,10 @@
 {
-  "mapVersion": "2026-11-20.1",
+  "mapVersion": "2026-11-23.2",
   "notes": [
     "생활관(22)은 현재 저장 지도에 식별 가능한 Polygon이 없어 목록에서 제외. 좌표 확인 후 추가할 것.",
     "출입구 updatedAt은 원본 관측일이 아닌 기존 데이터 정리 기준일.",
     "정보기술관은 OpenAPI 기준 19. 기존 출입구 원본의 campus_number=20은 API 매핑에서 교정.",
-    "routingNodeIds와 connectedNodeId는 현장 연결 확인 후 등록. 자동 최근접 연결 안 함."
+    "출입구 연결 구간은 지도와 제공된 좌표를 대조해 추정. 연결 구간의 현장 확인 상태는 verificationStatus로 구분."
   ],
   "buildings": {
     "1": {
@@ -196,8 +196,8 @@
       "positionSource": "floor_plan",
       "verificationStatus": "unverified",
       "accessStatus": "unknown",
-      "connectedNodeId": null,
-      "updatedAt": "2026-11-10T00:00:00+09:00"
+      "connectedNodeId": 221,
+      "updatedAt": "2026-11-20T17:03:19+09:00"
     },
     {
       "id": "it-e2-courtyard",
@@ -210,8 +210,8 @@
       "positionSource": "user_provided",
       "verificationStatus": "unverified",
       "accessStatus": "unknown",
-      "connectedNodeId": null,
-      "updatedAt": "2026-11-10T00:00:00+09:00"
+      "connectedNodeId": 223,
+      "updatedAt": "2026-11-20T17:03:19+09:00"
     },
     {
       "id": "it-e3-north",
@@ -224,8 +224,8 @@
       "positionSource": "user_provided",
       "verificationStatus": "unverified",
       "accessStatus": "unknown",
-      "connectedNodeId": null,
-      "updatedAt": "2026-11-10T00:00:00+09:00"
+      "connectedNodeId": 225,
+      "updatedAt": "2026-11-20T17:03:19+09:00"
     },
     {
       "id": "baebong-lobby",
@@ -312,6 +312,20 @@
       "updatedAt": "2026-11-20T00:00:00+09:00"
     },
     {
+      "id": "sidae-second-floor",
+      "name": "시대인재관 2층 출입구",
+      "buildingId": "13",
+      "location": {
+        "latitude": 37.5849316,
+        "longitude": 127.0609436
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 219,
+      "updatedAt": "2026-11-20T15:25:34+09:00"
+    },
+    {
       "id": "library-seminar",
       "name": "중앙도서관 세미나실 옆 출구",
       "buildingId": "21",
@@ -352,8 +366,337 @@
       "accessStatus": "unknown",
       "connectedNodeId": 217,
       "updatedAt": "2026-11-20T00:00:00+09:00"
+    },
+    {
+      "id": "media-corridor",
+      "name": "미디어관 1층 북측 복도 출입구",
+      "buildingId": "25",
+      "location": {
+        "latitude": 37.5826207,
+        "longitude": 127.0600935
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 227,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "media-service",
+      "name": "미디어관 1층 서비스마당 쪽 출구",
+      "buildingId": "25",
+      "location": {
+        "latitude": 37.5825285,
+        "longitude": 127.0602316
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "humanities-1f-109",
+      "name": "인문학관 1층 109호 옆 출입구",
+      "buildingId": "5",
+      "location": {
+        "latitude": 37.5834985,
+        "longitude": 127.060657
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 229,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "humanities-2f-lobby",
+      "name": "인문학관 2층 C-CAFE 옆 중앙 현관",
+      "buildingId": "5",
+      "location": {
+        "latitude": 37.5838254,
+        "longitude": 127.0609127
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 123,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "humanities-2f-east",
+      "name": "인문학관 2층 동측 피난구",
+      "buildingId": "5",
+      "location": {
+        "latitude": 37.5838078,
+        "longitude": 127.061181
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "humanities-2f-annex-north",
+      "name": "인문학관 2층 연결동 북측 피난구",
+      "buildingId": "5",
+      "location": {
+        "latitude": 37.5840953,
+        "longitude": 127.0607877
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "humanities-2f-annex-south",
+      "name": "인문학관 2층 연결동 남측 피난구",
+      "buildingId": "5",
+      "location": {
+        "latitude": 37.5839563,
+        "longitude": 127.060766
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "humanities-2f-annex-west",
+      "name": "인문학관 2층 IUDP 사무실 옆 피난구",
+      "buildingId": "5",
+      "location": {
+        "latitude": 37.5840148,
+        "longitude": 127.0606315
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": null,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "auditorium-west-lobby",
+      "name": "대강당 1층 서측 로비 출입구",
+      "buildingId": "27",
+      "location": {
+        "latitude": 37.583066,
+        "longitude": 127.0594897
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 231,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "auditorium-north",
+      "name": "대강당 1층 북측 외부계단 출구",
+      "buildingId": "27",
+      "location": {
+        "latitude": 37.5832849,
+        "longitude": 127.0596703
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 233,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "auditorium-south",
+      "name": "대강당 1층 남측 외부계단 출구",
+      "buildingId": "27",
+      "location": {
+        "latitude": 37.5828351,
+        "longitude": 127.0596467
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 235,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "science-north-lobby",
+      "name": "자연과학관 1층 북측 중앙 현관",
+      "buildingId": "8",
+      "location": {
+        "latitude": 37.5826766,
+        "longitude": 127.0591851
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 237,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "science-northeast",
+      "name": "자연과학관 1층 북동측 복도 출입구",
+      "buildingId": "8",
+      "location": {
+        "latitude": 37.5826599,
+        "longitude": 127.0596413
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 239,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "science-south",
+      "name": "자연과학관 1층 남측 중앙 출구",
+      "buildingId": "8",
+      "location": {
+        "latitude": 37.5824029,
+        "longitude": 127.0591607
+      },
+      "positionSource": "floor_plan",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 241,
+      "updatedAt": "2026-11-23T00:57:40+09:00"
+    },
+    {
+      "id": "student-hall-east",
+      "name": "학생회관 동측 출입구",
+      "buildingId": "12",
+      "location": {
+        "latitude": 37.583879,
+        "longitude": 127.060382
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 242,
+      "updatedAt": "2026-11-23T01:06:27+09:00"
+    },
+    {
+      "id": "student-hall-west",
+      "name": "학생회관 서측 출입구",
+      "buildingId": "12",
+      "location": {
+        "latitude": 37.5838239,
+        "longitude": 127.0597984
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 243,
+      "updatedAt": "2026-11-23T01:06:27+09:00"
+    },
+    {
+      "id": "innovation-southeast",
+      "name": "창의혁신관 남동측 출입구",
+      "buildingId": "11",
+      "location": {
+        "latitude": 37.5844512,
+        "longitude": 127.0592016
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 244,
+      "updatedAt": "2026-11-23T01:06:27+09:00"
+    },
+    {
+      "id": "innovation-southwest",
+      "name": "창의혁신관 남서측 출입구",
+      "buildingId": "11",
+      "location": {
+        "latitude": 37.5845201,
+        "longitude": 127.0588716
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 246,
+      "updatedAt": "2026-11-23T01:06:27+09:00"
+    },
+    {
+      "id": "innovation-north",
+      "name": "창의혁신관 북측 출입구",
+      "buildingId": "11",
+      "location": {
+        "latitude": 37.5850224,
+        "longitude": 127.0591321
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 248,
+      "updatedAt": "2026-11-23T01:06:27+09:00"
     }
   ],
-  "kiosks": [],
-  "notices": []
+  "kiosks": [
+    {
+      "id": "kiosk-01",
+      "name": "키오스크 01",
+      "nodeId": 38
+    }
+  ],
+  "notices": [
+    {
+      "id": "sample-wayfinding",
+      "title": "[샘플] 캠퍼스 길찾기 이용 안내",
+      "body": "출발점을 지정한 뒤 건물을 선택하면 보행 거리가 가장 짧은 출입구로 안내합니다. 공지 화면 표시를 확인하기 위한 예시입니다.",
+      "startsAt": "2026-11-20T09:00:00+09:00",
+      "endsAt": null,
+      "relatedBuildingIds": [],
+      "kioskIds": [],
+      "updatedAt": "2026-11-20T09:00:00+09:00"
+    },
+    {
+      "id": "sample-library",
+      "title": "[샘플] 중앙도서관 지도에서 찾기",
+      "body": "지도에서 중앙도서관을 선택해 건물 위치와 출입구를 확인할 수 있습니다.",
+      "startsAt": "2026-11-20T10:00:00+09:00",
+      "endsAt": "2026-12-31T18:00:00+09:00",
+      "relatedBuildingIds": [
+        "21"
+      ],
+      "kioskIds": [],
+      "updatedAt": "2026-11-20T10:00:00+09:00"
+    },
+    {
+      "id": "sample-kiosk-01",
+      "title": "[샘플] 키오스크 01 전용 안내",
+      "body": "이 공지는 kiosk-01을 대상으로 조회한 응답에 표시됩니다. 시대인재관 위치 안내를 시험할 수 있습니다.",
+      "startsAt": "2026-11-20T11:00:00+09:00",
+      "endsAt": null,
+      "relatedBuildingIds": [
+        "13"
+      ],
+      "kioskIds": [
+        "kiosk-01"
+      ],
+      "updatedAt": "2026-11-20T11:00:00+09:00"
+    },
+    {
+      "id": "sample-scheduled",
+      "title": "[샘플] 새해 캠퍼스 지도 안내",
+      "body": "예약 게시를 확인하기 위한 예시입니다.",
+      "startsAt": "2027-01-01T09:00:00+09:00",
+      "endsAt": "2027-01-08T18:00:00+09:00",
+      "relatedBuildingIds": [],
+      "kioskIds": [],
+      "updatedAt": "2026-11-20T12:00:00+09:00"
+    },
+    {
+      "id": "sample-expired",
+      "title": "[샘플] 지난 지도 이용 설문",
+      "body": "게시 기간이 지난 공지를 응답에서 제외하는지 확인하기 위한 예시입니다.",
+      "startsAt": "2026-11-18T09:00:00+09:00",
+      "endsAt": "2026-11-19T18:00:00+09:00",
+      "relatedBuildingIds": [],
+      "kioskIds": [],
+      "updatedAt": "2026-11-18T09:00:00+09:00"
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 {
- "mapVersion": "2026-11-20.1",
- "generatedAt": "2026-11-20T00:00:00+09:00",
+ "mapVersion": "2026-11-23.2",
+ "generatedAt": "2026-11-23T01:06:27+09:00",
  "nodes": [
   {
    "id": 1,
@@ -372,8 +372,8 @@
   },
   {
    "id": 47,
-   "kind": "dead_end",
-   "degree": 1,
+   "kind": "junction",
+   "degree": 2,
    "latitude": 37.5844241,
    "longitude": 127.0592125,
    "name": null
@@ -956,16 +956,16 @@
   },
   {
    "id": 120,
-   "kind": "dead_end",
-   "degree": 1,
+   "kind": "junction",
+   "degree": 2,
    "latitude": 37.5838261,
    "longitude": 127.0597989,
    "name": null
   },
   {
    "id": 121,
-   "kind": "dead_end",
-   "degree": 1,
+   "kind": "junction",
+   "degree": 2,
    "latitude": 37.5838808,
    "longitude": 127.0603814,
    "name": null
@@ -1737,6 +1737,254 @@
    "latitude": 37.583504,
    "longitude": 127.0626373,
    "name": "음악관 외부 계단 쪽 출입구"
+  },
+  {
+   "id": 218,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5849328,
+   "longitude": 127.0609672,
+   "name": null
+  },
+  {
+   "id": 219,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5849316,
+   "longitude": 127.0609436,
+   "name": "시대인재관 2층 출입구"
+  },
+  {
+   "id": 220,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5828964,
+   "longitude": 127.0602867,
+   "name": null
+  },
+  {
+   "id": 221,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.582859,
+   "longitude": 127.0604204,
+   "name": "E1 서측 출입구"
+  },
+  {
+   "id": 222,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5829642,
+   "longitude": 127.0607793,
+   "name": null
+  },
+  {
+   "id": 223,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.582967,
+   "longitude": 127.060935,
+   "name": "E2 중정측 출입구"
+  },
+  {
+   "id": 224,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5831174,
+   "longitude": 127.0609918,
+   "name": null
+  },
+  {
+   "id": 225,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5831218,
+   "longitude": 127.060992,
+   "name": "E3 북측 출입구"
+  },
+  {
+   "id": 226,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5826725,
+   "longitude": 127.0601039,
+   "name": null
+  },
+  {
+   "id": 227,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5826207,
+   "longitude": 127.0600935,
+   "name": "미디어관 1층 북측 복도 출입구"
+  },
+  {
+   "id": 228,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5835041,
+   "longitude": 127.0604979,
+   "name": null
+  },
+  {
+   "id": 229,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5834985,
+   "longitude": 127.060657,
+   "name": "인문학관 1층 109호 옆 출입구"
+  },
+  {
+   "id": 230,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5830924,
+   "longitude": 127.0592106,
+   "name": null
+  },
+  {
+   "id": 231,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.583066,
+   "longitude": 127.0594897,
+   "name": "대강당 1층 서측 로비 출입구"
+  },
+  {
+   "id": 232,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.583396,
+   "longitude": 127.0596602,
+   "name": null
+  },
+  {
+   "id": 233,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5832849,
+   "longitude": 127.0596703,
+   "name": "대강당 1층 북측 외부계단 출구"
+  },
+  {
+   "id": 234,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5827098,
+   "longitude": 127.0596326,
+   "name": null
+  },
+  {
+   "id": 235,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5828351,
+   "longitude": 127.0596467,
+   "name": "대강당 1층 남측 외부계단 출구"
+  },
+  {
+   "id": 236,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5827408,
+   "longitude": 127.0591923,
+   "name": null
+  },
+  {
+   "id": 237,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5826766,
+   "longitude": 127.0591851,
+   "name": "자연과학관 1층 북측 중앙 현관"
+  },
+  {
+   "id": 238,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5827088,
+   "longitude": 127.0596468,
+   "name": null
+  },
+  {
+   "id": 239,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5826599,
+   "longitude": 127.0596413,
+   "name": "자연과학관 1층 북동측 복도 출입구"
+  },
+  {
+   "id": 240,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5823717,
+   "longitude": 127.0591602,
+   "name": null
+  },
+  {
+   "id": 241,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5824029,
+   "longitude": 127.0591607,
+   "name": "자연과학관 1층 남측 중앙 출구"
+  },
+  {
+   "id": 242,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.583879,
+   "longitude": 127.060382,
+   "name": "학생회관 동측 출입구"
+  },
+  {
+   "id": 243,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5838239,
+   "longitude": 127.0597984,
+   "name": "학생회관 서측 출입구"
+  },
+  {
+   "id": 244,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5844512,
+   "longitude": 127.0592016,
+   "name": "창의혁신관 남동측 출입구"
+  },
+  {
+   "id": 245,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5844502,
+   "longitude": 127.058814,
+   "name": null
+  },
+  {
+   "id": 246,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5845201,
+   "longitude": 127.0588716,
+   "name": "창의혁신관 남서측 출입구"
+  },
+  {
+   "id": 247,
+   "kind": "junction",
+   "degree": 3,
+   "latitude": 37.5851136,
+   "longitude": 127.0591231,
+   "name": null
+  },
+  {
+   "id": 248,
+   "kind": "dead_end",
+   "degree": 1,
+   "latitude": 37.5850224,
+   "longitude": 127.0591321,
+   "name": "창의혁신관 북측 출입구"
   }
  ],
  "edges": [
@@ -2115,9 +2363,9 @@
   {
    "id": "E013",
    "from": 8,
-   "to": 27,
-   "distanceM": 47.5,
-   "timeSec": 38,
+   "to": 218,
+   "distanceM": 32.382,
+   "timeSec": 26,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -2133,8 +2381,8 @@
       37.5850816
      ],
      [
-      127.0609783,
-      37.5847973
+      127.0609672,
+      37.5849328
      ]
     ]
    }
@@ -2571,9 +2819,9 @@
   {
    "id": "E029",
    "from": 20,
-   "to": 25,
-   "distanceM": 207.6,
-   "timeSec": 166,
+   "to": 247,
+   "distanceM": 92.902,
+   "timeSec": 74,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -2589,24 +2837,8 @@
       37.585082
      ],
      [
-      127.0593519,
-      37.5851278
-     ],
-     [
-      127.0595262,
-      37.5850768
-     ],
-     [
-      127.0599402,
-      37.5850269
-     ],
-     [
-      127.060227,
-      37.5849935
-     ],
-     [
-      127.0603783,
-      37.5849215
+      127.0591231,
+      37.5851136
      ]
     ]
    }
@@ -3684,9 +3916,9 @@
   {
    "id": "E064",
    "from": 44,
-   "to": 80,
-   "distanceM": 73.3,
-   "timeSec": 59,
+   "to": 245,
+   "distanceM": 40.082,
+   "timeSec": 32,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -3698,12 +3930,8 @@
       37.5846467
      ],
      [
-      127.0588686,
-      37.584422
-     ],
-     [
-      127.0589009,
-      37.5841766
+      127.058814,
+      37.5844502
      ]
     ]
    }
@@ -7037,9 +7265,9 @@
   {
    "id": "E175",
    "from": 122,
-   "to": 156,
-   "distanceM": 52.1,
-   "timeSec": 42,
+   "to": 228,
+   "distanceM": 38.021,
+   "timeSec": 31,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -7051,8 +7279,8 @@
       37.5838452
      ],
      [
-      127.0604908,
-      37.5833778
+      127.0604979,
+      37.5835041
      ]
     ]
    }
@@ -8060,9 +8288,9 @@
   {
    "id": "E212",
    "from": 150,
-   "to": 171,
-   "distanceM": 49.4,
-   "timeSec": 40,
+   "to": 230,
+   "distanceM": 10.283,
+   "timeSec": 8,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -8074,12 +8302,8 @@
       37.5831842
      ],
      [
-      127.0591659,
-      37.5827958
-     ],
-     [
-      127.0591592,
-      37.5827431
+      127.0592106,
+      37.5830924
      ]
     ]
    }
@@ -8110,9 +8334,9 @@
   {
    "id": "E214",
    "from": 152,
-   "to": 155,
-   "distanceM": 59.6,
-   "timeSec": 48,
+   "to": 232,
+   "distanceM": 5.232,
+   "timeSec": 4,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -8124,16 +8348,8 @@
       37.5833926
      ],
      [
-      127.0598121,
-      37.5834046
-     ],
-     [
-      127.0600665,
-      37.5834078
-     ],
-     [
-      127.0602757,
-      37.583393
+      127.0596602,
+      37.583396
      ]
     ]
    }
@@ -8341,9 +8557,9 @@
   {
    "id": "E223",
    "from": 158,
-   "to": 173,
-   "distanceM": 99.0,
-   "timeSec": 79,
+   "to": 224,
+   "distanceM": 20.911,
+   "timeSec": 17,
    "timeSource": "estimated",
    "hasStairs": true,
    "accessStatus": "unknown",
@@ -8359,20 +8575,8 @@
       37.5831133
      ],
      [
-      127.0609148,
-      37.5831196
-     ],
-     [
-      127.0607748,
-      37.5831235
-     ],
-     [
-      127.0607795,
-      37.5829588
-     ],
-     [
-      127.0603195,
-      37.5829699
+      127.0609918,
+      37.5831174
      ]
     ]
    }
@@ -8809,9 +9013,9 @@
   {
    "id": "E239",
    "from": 171,
-   "to": 172,
-   "distanceM": 54.5,
-   "timeSec": 44,
+   "to": 236,
+   "distanceM": 2.934,
+   "timeSec": 2,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -8823,8 +9027,8 @@
       37.5827431
      ],
      [
-      127.059774,
-      37.5826998
+      127.0591923,
+      37.5827408
      ]
     ]
    }
@@ -8886,9 +9090,9 @@
   {
    "id": "E242",
    "from": 173,
-   "to": 194,
-   "distanceM": 36.3,
-   "timeSec": 29,
+   "to": 220,
+   "distanceM": 8.685,
+   "timeSec": 7,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -8900,8 +9104,8 @@
       37.5829699
      ],
      [
-      127.0601824,
-      37.5826627
+      127.0602867,
+      37.5828964
      ]
     ]
    }
@@ -9403,9 +9607,9 @@
   {
    "id": "E261",
    "from": 189,
-   "to": 191,
-   "distanceM": 23.6,
-   "timeSec": 19,
+   "to": 240,
+   "distanceM": 6.438,
+   "timeSec": 5,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -9421,8 +9625,8 @@
       37.5823718
      ],
      [
-      127.0593551,
-      37.5823698
+      127.0591602,
+      37.5823717
      ]
     ]
    }
@@ -9476,9 +9680,9 @@
   {
    "id": "E264",
    "from": 193,
-   "to": 194,
-   "distanceM": 13.5,
-   "timeSec": 11,
+   "to": 226,
+   "distanceM": 6.506,
+   "timeSec": 5,
    "timeSource": "estimated",
    "hasStairs": null,
    "accessStatus": "unknown",
@@ -9490,8 +9694,8 @@
       37.5826817
      ],
      [
-      127.0601824,
-      37.5826627
+      127.0601039,
+      37.5826725
      ]
     ]
    }
@@ -10007,6 +10211,763 @@
      ]
     ]
    }
+  },
+  {
+   "id": "E285",
+   "from": 27,
+   "to": 218,
+   "distanceM": 15.118,
+   "timeSec": 12,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0609783,
+      37.5847973
+     ],
+     [
+      127.0609672,
+      37.5849328
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E286",
+   "from": 218,
+   "to": 219,
+   "distanceM": 2.086,
+   "timeSec": 2,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0609672,
+      37.5849328
+     ],
+     [
+      127.0609436,
+      37.5849316
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E287",
+   "from": 220,
+   "to": 221,
+   "distanceM": 12.508,
+   "timeSec": 10,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0602867,
+      37.5828964
+     ],
+     [
+      127.0604204,
+      37.582859
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E288",
+   "from": 222,
+   "to": 223,
+   "distanceM": 13.739,
+   "timeSec": 11,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0607793,
+      37.5829642
+     ],
+     [
+      127.060935,
+      37.582967
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E289",
+   "from": 224,
+   "to": 225,
+   "distanceM": 0.49,
+   "timeSec": 0,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0609918,
+      37.5831174
+     ],
+     [
+      127.060992,
+      37.5831218
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E290",
+   "from": 194,
+   "to": 220,
+   "distanceM": 27.615,
+   "timeSec": 22,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0601824,
+      37.5826627
+     ],
+     [
+      127.0602867,
+      37.5828964
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E291",
+   "from": 222,
+   "to": 224,
+   "distanceM": 36.891,
+   "timeSec": 29,
+   "timeSource": "estimated",
+   "hasStairs": true,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0607793,
+      37.5829642
+     ],
+     [
+      127.0607748,
+      37.5831235
+     ],
+     [
+      127.0609148,
+      37.5831196
+     ],
+     [
+      127.0609918,
+      37.5831174
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E292",
+   "from": 173,
+   "to": 222,
+   "distanceM": 41.198,
+   "timeSec": 33,
+   "timeSource": "estimated",
+   "hasStairs": true,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0603195,
+      37.5829699
+     ],
+     [
+      127.0607795,
+      37.5829588
+     ],
+     [
+      127.0607793,
+      37.5829642
+     ]
+    ]
+   }
+  },
+  {
+   "from": 226,
+   "to": 227,
+   "distanceM": 5.839,
+   "timeSec": 5,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0601039,
+      37.5826725
+     ],
+     [
+      127.0600935,
+      37.5826207
+     ]
+    ]
+   },
+   "id": "E293"
+  },
+  {
+   "from": 228,
+   "to": 229,
+   "distanceM": 14.049,
+   "timeSec": 11,
+   "timeSource": "estimated",
+   "hasStairs": true,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0604979,
+      37.5835041
+     ],
+     [
+      127.060657,
+      37.5834985
+     ]
+    ]
+   },
+   "id": "E294"
+  },
+  {
+   "from": 230,
+   "to": 231,
+   "distanceM": 24.796,
+   "timeSec": 20,
+   "timeSource": "estimated",
+   "hasStairs": true,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0592106,
+      37.5830924
+     ],
+     [
+      127.0594897,
+      37.583066
+     ]
+    ]
+   },
+   "id": "E295"
+  },
+  {
+   "from": 232,
+   "to": 233,
+   "distanceM": 12.4,
+   "timeSec": 10,
+   "timeSource": "estimated",
+   "hasStairs": true,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0596602,
+      37.583396
+     ],
+     [
+      127.0596703,
+      37.5832849
+     ]
+    ]
+   },
+   "id": "E296"
+  },
+  {
+   "from": 234,
+   "to": 235,
+   "distanceM": 14.004,
+   "timeSec": 11,
+   "timeSource": "estimated",
+   "hasStairs": true,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0596326,
+      37.5827098
+     ],
+     [
+      127.0596467,
+      37.5828351
+     ]
+    ]
+   },
+   "id": "E297"
+  },
+  {
+   "from": 236,
+   "to": 237,
+   "distanceM": 7.175,
+   "timeSec": 6,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0591923,
+      37.5827408
+     ],
+     [
+      127.0591851,
+      37.5826766
+     ]
+    ]
+   },
+   "id": "E298"
+  },
+  {
+   "from": 238,
+   "to": 239,
+   "distanceM": 5.465,
+   "timeSec": 4,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0596468,
+      37.5827088
+     ],
+     [
+      127.0596413,
+      37.5826599
+     ]
+    ]
+   },
+   "id": "E299"
+  },
+  {
+   "from": 240,
+   "to": 241,
+   "distanceM": 3.473,
+   "timeSec": 3,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0591602,
+      37.5823717
+     ],
+     [
+      127.0591607,
+      37.5824029
+     ]
+    ]
+   },
+   "id": "E300"
+  },
+  {
+   "id": "E301",
+   "from": 194,
+   "to": 226,
+   "distanceM": 6.994,
+   "timeSec": 6,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0601824,
+      37.5826627
+     ],
+     [
+      127.0601039,
+      37.5826725
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E302",
+   "from": 156,
+   "to": 228,
+   "distanceM": 14.079,
+   "timeSec": 11,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0604908,
+      37.5833778
+     ],
+     [
+      127.0604979,
+      37.5835041
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E303",
+   "from": 171,
+   "to": 230,
+   "distanceM": 39.117,
+   "timeSec": 32,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0591592,
+      37.5827431
+     ],
+     [
+      127.0591659,
+      37.5827958
+     ],
+     [
+      127.0592106,
+      37.5830924
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E304",
+   "from": 155,
+   "to": 232,
+   "distanceM": 54.368,
+   "timeSec": 44,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0602757,
+      37.583393
+     ],
+     [
+      127.0600665,
+      37.5834078
+     ],
+     [
+      127.0598121,
+      37.5834046
+     ],
+     [
+      127.0596602,
+      37.583396
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E305",
+   "from": 234,
+   "to": 236,
+   "distanceM": 39.031,
+   "timeSec": 32,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0596326,
+      37.5827098
+     ],
+     [
+      127.0591923,
+      37.5827408
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E306",
+   "from": 234,
+   "to": 238,
+   "distanceM": 1.259,
+   "timeSec": 1,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0596326,
+      37.5827098
+     ],
+     [
+      127.0596468,
+      37.5827088
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E307",
+   "from": 172,
+   "to": 238,
+   "distanceM": 11.276,
+   "timeSec": 9,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.059774,
+      37.5826998
+     ],
+     [
+      127.0596468,
+      37.5827088
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E308",
+   "from": 191,
+   "to": 240,
+   "distanceM": 17.162,
+   "timeSec": 14,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0593551,
+      37.5823698
+     ],
+     [
+      127.0591602,
+      37.5823717
+     ]
+    ]
+   }
+  },
+  {
+   "from": 121,
+   "to": 242,
+   "distanceM": 0.207,
+   "timeSec": 0,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0603814,
+      37.5838808
+     ],
+     [
+      127.060382,
+      37.583879
+     ]
+    ]
+   },
+   "id": "E309"
+  },
+  {
+   "from": 120,
+   "to": 243,
+   "distanceM": 0.249,
+   "timeSec": 0,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0597989,
+      37.5838261
+     ],
+     [
+      127.0597984,
+      37.5838239
+     ]
+    ]
+   },
+   "id": "E310"
+  },
+  {
+   "from": 47,
+   "to": 244,
+   "distanceM": 3.166,
+   "timeSec": 3,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0592125,
+      37.5844241
+     ],
+     [
+      127.0592016,
+      37.5844512
+     ]
+    ]
+   },
+   "id": "E311"
+  },
+  {
+   "id": "E312",
+   "from": 80,
+   "to": 245,
+   "distanceM": 33.218,
+   "timeSec": 27,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0589009,
+      37.5841766
+     ],
+     [
+      127.0588686,
+      37.584422
+     ],
+     [
+      127.058814,
+      37.5844502
+     ]
+    ]
+   }
+  },
+  {
+   "from": 245,
+   "to": 246,
+   "distanceM": 9.293,
+   "timeSec": 7,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.058814,
+      37.5844502
+     ],
+     [
+      127.0588716,
+      37.5845201
+     ]
+    ]
+   },
+   "id": "E313"
+  },
+  {
+   "id": "E314",
+   "from": 25,
+   "to": 247,
+   "distanceM": 114.698,
+   "timeSec": 92,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0603783,
+      37.5849215
+     ],
+     [
+      127.060227,
+      37.5849935
+     ],
+     [
+      127.0599402,
+      37.5850269
+     ],
+     [
+      127.0595262,
+      37.5850768
+     ],
+     [
+      127.0593519,
+      37.5851278
+     ],
+     [
+      127.0591231,
+      37.5851136
+     ]
+    ]
+   }
+  },
+  {
+   "from": 247,
+   "to": 248,
+   "distanceM": 10.183,
+   "timeSec": 8,
+   "timeSource": "estimated",
+   "hasStairs": null,
+   "accessStatus": "unknown",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      127.0591231,
+      37.5851136
+     ],
+     [
+      127.0591321,
+      37.5850224
+     ]
+    ]
+   },
+   "id": "E315"
   }
  ]
 }
