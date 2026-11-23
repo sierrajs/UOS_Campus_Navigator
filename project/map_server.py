@@ -30,10 +30,11 @@ def route_to_building(start, osm_id):
     if bid is None:
         raise ValueError("출입구가 보행로에 연결된 건물을 선택해 주세요.")
     goals = router.resolve({"kind": "building", "buildingId": bid})
+    closed_edge_ids = campus.closed_edge_ids()
     scale = math.cos(math.radians(start[1]))
     best = None
     for edge in campus.graph["edges"]:
-        if edge.get("accessStatus") == "closed":
+        if edge["id"] in closed_edge_ids or edge.get("accessStatus") == "closed":
             continue
         line = edge["geometry"]["coordinates"]
         lengths = [distance(a, b) for a, b in zip(line, line[1:])]
@@ -57,7 +58,7 @@ def route_to_building(start, osm_id):
     a, b = edge["from"], edge["to"]
     starts = [(nid, nid) for nid in (a, b)]
     costs = {a: edge["distanceM"] * fraction, b: edge["distanceM"] * (1 - fraction)}
-    route = router.shortest(starts, goals, lambda _: True, initial_costs=costs)
+    route = router.shortest(starts, goals, lambda _: True, initial_costs=costs, closed_edge_ids=closed_edge_ids)
     if route is None:
         raise ValueError("선택한 출발점에서 접근할 수 있는 출입구가 없습니다.")
     origin, destination, steps = route

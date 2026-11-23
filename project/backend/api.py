@@ -4,7 +4,7 @@ import copy
 import hashlib
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 
 from flask import Blueprint, Response, current_app, request, url_for
 from werkzeug.exceptions import BadRequest
@@ -327,9 +327,6 @@ def notices():
     kid = request.args.get("kioskId")
     if kid is not None:
         kiosk_id(kid)
-    now = datetime.now(timezone.utc)
-    items = [n for n in data().notices if datetime.fromisoformat(n["startsAt"]) <= now
-             and (not n.get("endsAt") or now < datetime.fromisoformat(n["endsAt"]))
-             and (not n.get("kioskIds") or kid in n["kioskIds"])]
+    items = [n for n in data().active_notices() if not n.get("kioskIds") or kid in n["kioskIds"]]
     items.sort(key=lambda n: datetime.fromisoformat(n["startsAt"]), reverse=True)
     return cached_response({"items": items})

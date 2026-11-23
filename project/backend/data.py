@@ -3,7 +3,7 @@
 import copy
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from project.course_catalog import CourseCatalog
@@ -90,10 +90,33 @@ class CampusData:
             if e.get("connectedNodeId") is not None and e["connectedNodeId"] not in self.nodes:
                 raise ValueError("Unknown entrance node")
             datetime.fromisoformat(e["updatedAt"])
+        edge_ids = {edge["id"] for edge in self.graph["edges"]}
         for n in self.notices:
             for field in ("startsAt", "endsAt", "updatedAt"):
                 if n.get(field) and datetime.fromisoformat(n[field]).utcoffset() is None:
                     raise ValueError("Notice timestamps must include a timezone")
+            closed_edges = n.get("closedEdgeIds", [])
+            if not isinstance(closed_edges, list) or any(not isinstance(edge_id, str) for edge_id in closed_edges):
+                raise ValueError(f"Notice {n['id']}: closedEdgeIds must be a list of edge ID strings")
+            if len(set(closed_edges)) != len(closed_edges):
+                raise ValueError(f"Notice {n['id']}: duplicate closed edge ID")
+            unknown_edges = set(closed_edges) - edge_ids
+            if unknown_edges:
+                raise ValueError(f"Notice {n['id']}: unknown closed edge IDs: {', '.join(sorted(unknown_edges))}")
+            if closed_edges and (not n.get("startsAt") or (
+                    n.get("endsAt") and datetime.fromisoformat(n["endsAt"]) <= datetime.fromisoformat(n["startsAt"]))):
+                raise ValueError(f"Notice {n['id']}: invalid closure time window")
+
+    def active_notices(self):
+        now = datetime.now(timezone.utc)
+        return [
+            notice for notice in self.notices
+            if datetime.fromisoformat(notice["startsAt"]) <= now
+            and (not notice.get("endsAt") or now < datetime.fromisoformat(notice["endsAt"]))
+        ]
+
+    def closed_edge_ids(self):
+        return {edge_id for notice in self.active_notices() for edge_id in notice.get("closedEdgeIds", [])}
 
     def open_nodes(self, bid):
         b = self.buildings[bid]

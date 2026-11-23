@@ -67,7 +67,7 @@ class Router:
         return [(nid, {"kind": kind, "label": b["name"], "nodeId": nid,
                        "buildingId": bid, "entranceId": e["id"] if e else None}) for nid, e in candidates]
 
-    def shortest(self, starts, ends, allowed, *, initial_costs=None):
+    def shortest(self, starts, ends, allowed, *, initial_costs=None, closed_edge_ids=frozenset()):
         goals = {n: resolved for n, resolved in ends}
         dist, previous, sources, queue = {}, {}, {}, []
         for nid, resolved in starts:
@@ -88,7 +88,7 @@ class Router:
                     v = parent
                 return sources[u], goals[u], list(reversed(steps))
             for v, e in self.adj[u]:
-                if e.get("accessStatus", "unknown") == "closed" or not allowed(e):
+                if e["id"] in closed_edge_ids or e.get("accessStatus", "unknown") == "closed" or not allowed(e):
                     continue
                 candidate = cost + e["distanceM"]
                 if candidate < dist.get(v, float("inf")):
@@ -101,17 +101,20 @@ class Router:
             raise ApiError(409, "MAP_VERSION_MISMATCH", "지도 데이터가 갱신되었습니다. 새 지도를 받은 뒤 다시 시도해 주세요.",
                            extra={"requestedMapVersion": request["mapVersion"], "currentMapVersion": self.data.version})
         starts, ends = self.resolve(request["origin"]), self.resolve(request["destination"])
+        closed_edge_ids = self.data.closed_edge_ids()
         avoid = request.get("preferences", {}).get("avoidStairs", False)
         applied, reason = False, None
         found = None
         if avoid:
-            found = self.shortest(starts, ends, lambda e: e.get("hasStairs") is False)
+            found = self.shortest(starts, ends, lambda e: e.get("hasStairs") is False,
+                                  closed_edge_ids=closed_edge_ids)
             applied = found is not None
             if found is None:
-                uncertain = self.shortest(starts, ends, lambda e: e.get("hasStairs") is not True)
+                uncertain = self.shortest(starts, ends, lambda e: e.get("hasStairs") is not True,
+                                          closed_edge_ids=closed_edge_ids)
                 reason = "STAIRS_DATA_INCOMPLETE" if uncertain else "NO_STAIR_FREE_ROUTE"
         if found is None:
-            found = self.shortest(starts, ends, lambda e: True)
+            found = self.shortest(starts, ends, lambda e: True, closed_edge_ids=closed_edge_ids)
         if found is None:
             raise ApiError(422, "ROUTE_NOT_FOUND", "두 지점을 잇는 길을 찾지 못했습니다.")
         origin, destination, steps = found

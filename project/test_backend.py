@@ -16,6 +16,7 @@ from openapi_schema_validator import OAS30Validator, oas30_format_checker
 from openapi_spec_validator import validate
 
 from project.backend import create_app
+from project.backend.data import read_json
 from project.backend.routing import Router
 from project.uos_api import UosApiClient, UosApiError
 
@@ -442,6 +443,53 @@ class BackendTests(unittest.TestCase):
         self.assertEqual([n["id"] for n in self.contract(first, "/notices")["items"]], ["global"])
         targeted = self.client.get("/v1/notices?kioskId=kiosk-01", headers={"If-None-Match": first.headers["ETag"]})
         self.assertEqual([n["id"] for n in targeted.json["items"]], ["target", "global"])
+
+    def test_notice_closure_timing_detours_and_display_scope(self):
+        self.small_graph()
+        start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        end = start + timedelta(hours=9)
+        self.data.notices = [{
+            "id": "maintenance", "title": "보행 구간 통제", "startsAt": start.isoformat(),
+            "endsAt": end.isoformat(), "updatedAt": start.isoformat(), "kioskIds": ["kiosk-01"],
+            "closedEdgeIds": ["E004"],
+        }]
+        with patch("project.backend.data.datetime", wraps=datetime) as clock:
+            clock.now.return_value = start - timedelta(seconds=1)
+            self.assertEqual(self.request_route().json["nodeIds"], [1, 3, 4])
+
+            clock.now.return_value = start
+            self.assertEqual(self.request_route().json["nodeIds"], [1, 2, 4])
+            self.assertEqual(self.request_route(start=4, end=1).json["nodeIds"], [4, 2, 1])
+            self.assertEqual(self.client.get("/v1/notices").json["items"], [])
+            targeted = self.contract(self.client.get("/v1/notices?kioskId=kiosk-01"), "/notices")
+            self.assertEqual(targeted["items"][0]["closedEdgeIds"], ["E004"])
+
+            self.data.notices.append({
+                **self.data.notices[0], "id": "stairs-free-closure", "closedEdgeIds": ["E003"], "endsAt": None,
+            })
+            error = self.request_route(preferences={"avoidStairs": True})
+            self.assertEqual(self.contract(error, "/routes", "post", 422)["code"], "ROUTE_NOT_FOUND")
+
+            clock.now.return_value = end
+            self.assertEqual(self.request_route().json["nodeIds"], [1, 3, 4])
+
+    def test_notice_rejects_invalid_closed_edges_on_startup(self):
+        cases = [
+            ("E001", "list of edge ID strings"),
+            ([1], "list of edge ID strings"),
+            (["E001", "E001"], "duplicate closed edge ID"),
+            (["unknown"], "unknown closed edge IDs"),
+        ]
+        for edge_ids, message in cases:
+            def read_config(path):
+                value = read_json(path)
+                if path.name == "backend_config.json":
+                    value["notices"][0]["closedEdgeIds"] = edge_ids
+                return value
+
+            with self.subTest(edge_ids=edge_ids), patch("project.backend.data.read_json", side_effect=read_config):
+                with self.assertRaisesRegex(ValueError, message):
+                    create_app(self.app.config)
 
     def test_invalid_parameters_are_problem_details(self):
         for url in ("/v1/search?type=course", "/v1/search?type=bad&q=x", "/v1/search?type=course&q=x&limit=51",

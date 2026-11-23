@@ -436,6 +436,8 @@ paths:
         - 건물 도착: 닫히지 않은 후보 중 전체 보행 거리가 가장 짧은 지점까지 안내합니다.
           출입구가 연결된 경우 마지막 접근 구간도 거리와 경로선에 포함하며 `destinationEntranceId`를 반환합니다.
         - 키오스크 출발: 키오스크에 등록된 `nodeId`에서 출발합니다.
+        - 게시 중인 공지의 `closedEdgeIds`에 포함된 보행 구간은 양방향 경로 계산에서 제외합니다.
+          통제는 공지의 표시 대상과 관계없이 적용되며, 우회로가 없으면 422 `ROUTE_NOT_FOUND`를 반환합니다.
         - 응답의 `edges`는 이동 순서대로 정렬되며, 각 엣지의 `from`→`to`는 실제 이동 방향입니다
           (그래프 엣지의 저장 방향과 반대일 수 있음).
         - 일반적인 키오스크 흐름: `origin = {kind: kiosk}`, `destination = {kind: building}`
@@ -1271,8 +1273,13 @@ components:
           items: { $ref: '#/components/schemas/BuildingId' }
         kioskIds:
           type: array
-          description: 대상 키오스크. 빈 배열이면 모든 키오스크 대상
+          description: 공지를 표시할 키오스크. 빈 배열이면 모든 키오스크 대상
           items: { type: string }
+        closedEdgeIds:
+          type: array
+          uniqueItems: true
+          description: 게시 기간에 양방향 통행을 막는 보행 그래프의 edges[].id 목록. 생략하거나 비워 두면 통제 구간이 없습니다.
+          items: { type: string, example: E001 }
         updatedAt: { type: string, format: date-time }
 
     Problem:
