@@ -9,6 +9,7 @@
   import SearchBox from '../components/SearchBox.svelte';
   import Keyboard from '../components/Keyboard.svelte';
   import Hl from '../components/Hl.svelte';
+  import CourseLookupSource from '../components/CourseLookupSource.svelte';
   import CourseSections from './CourseSections.svelte';
 
   /** @type {{ kiosk: any, onhome: () => void, onroute: (id: string) => void }} */
@@ -22,29 +23,46 @@
   let error = $state('');
   let sort = $state('name');         // 'name' | 'today'
   let course = $state(null);         // 고른 강의 (CourseSearchItem)
+  let source = $state('cache');
+  let sectionSource = $state('cache');
+  let liveRequest = $state(null);
 
   const text = $derived(typing.text.trim());
   const hasToday = $derived(items.some((c) => typeof c.xTodayCount === 'number'));
 
-  // 입력이 바뀌면 추천 강의를 다시 받는다
-  let seq = 0;
   $effect(() => {
     const q = text;
+    const mode = source;
+    const live = mode === 'live' ? liveRequest : null;
+    items = [];
     error = '';
-    if (!q) { items = []; loading = false; return; }
-    const my = ++seq;
+    loading = false;
+    if (mode === 'live' && live?.query !== q) {
+      if (live) liveRequest = null;
+      return;
+    }
+    if (!q) return;
+
+    const controller = new AbortController();
     loading = true;
-    const t = setTimeout(async () => {
+    async function load() {
       try {
-        const res = await api.searchCourses(q);
-        if (my === seq) items = res.items ?? [];
+        const res = await api.searchCourses(q, mode, controller.signal);
+        if (!controller.signal.aborted) items = res.items ?? [];
       } catch (e) {
-        if (my === seq) { items = []; error = e.message || '강의를 찾지 못했어요. 잠시 후 다시 해 주세요.'; }
+        if (!controller.signal.aborted) error = e.message || '강의를 찾지 못했어요. 잠시 후 다시 해 주세요.';
       } finally {
-        if (my === seq) loading = false;
+        if (!controller.signal.aborted) loading = false;
       }
-    }, CONFIG.useMock ? 0 : CONFIG.searchDebounceMs);
-    return () => clearTimeout(t);
+    }
+
+    let timer;
+    if (mode === 'live') void load();
+    else timer = setTimeout(load, CONFIG.useMock ? 0 : CONFIG.searchDebounceMs);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   });
 
   const sorted = $derived.by(() => {
@@ -72,26 +90,44 @@
   });
 
   function submit() {
-    if (!text) return;
-    submitted = text;
+    submitQuery(text);
+  }
+
+  function submitQuery(query) {
+    if (!query || (source === 'live' && loading && phase === 'results' && query === submitted)) return;
+    submitted = query;
     sort = 'name';
     phase = 'results';
+    if (source === 'live') liveRequest = { query };
+  }
+
+  function editSearch() {
+    phase = 'input';
+    if (source === 'live') liveRequest = null;
+  }
+
+  function changeSource(next) {
+    if (source === next) return;
+    source = next;
+    liveRequest = null;
+    submitted = '';
+    phase = 'input';
   }
 
   function choose(c) {
     course = c;
+    sectionSource = source;
     phase = 'sections';
   }
 
   function tryExample(q) {
     typing.set(q);
-    phase = 'input';
+    editSearch();
   }
 
   function refineTo(q) {
     typing.set(q);
-    submitted = q;
-    phase = 'results';
+    submitQuery(q);
   }
 
   const WAYS = [
@@ -110,6 +146,8 @@
   <CourseSections
     {course}
     {kiosk}
+    source={sectionSource}
+    onsourcechange={(next) => (sectionSource = next)}
     onback={() => { phase = submitted ? 'results' : 'input'; }}
     {onroute}
   />
@@ -127,18 +165,20 @@
         placeholder="강의 이름 (예: 공학수학1, 창공기설)"
         muted={phase === 'results'}
         onsubmit={submit}
-        onclear={() => { phase = 'input'; submitted = ''; }}
-        onfocus={() => { if (phase === 'results') phase = 'input'; }}
+        onclear={() => { editSearch(); submitted = ''; }}
+        onfocus={() => { if (phase === 'results') editSearch(); }}
       >
         {#snippet trailing()}
           {#if phase === 'results'}
-            <button type="button" class="retype" onclick={() => (phase = 'input')}>
+            <button type="button" class="retype" onclick={editSearch}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg>
               다시 입력
             </button>
           {/if}
         {/snippet}
       </SearchBox>
+
+      <CourseLookupSource {source} onchange={changeSource} />
 
       {#if phase === 'results'}
         <div class="panel">
@@ -153,7 +193,7 @@
             {/if}
           </div>
           {#if loading}
-            <div class="center"><span class="msg">찾는 중이에요…</span></div>
+            <div class="center" role="status"><span class="msg">{source === 'live' ? '학교 API에서 검색하는 중이에요…' : '찾는 중이에요…'}</span></div>
           {:else if error}
             <div class="center"><b>{error}</b></div>
           {:else if items.length === 0}
@@ -179,6 +219,11 @@
               {/each}
             </div>
           {/if}
+        </div>
+      {:else if text && source === 'live'}
+        <div class="panel center">
+          <b>검색을 눌러 실시간으로 조회하세요</b>
+          <span class="msg">학교 API 응답까지 시간이 걸릴 수 있어요.</span>
         </div>
       {:else if text}
         <div class="panel">
@@ -237,7 +282,7 @@
               <svg class="chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
             </button>
           {/each}
-          <button type="button" class="way" onclick={() => (phase = 'input')}>
+          <button type="button" class="way" onclick={editSearch}>
             <span class="rq">직접 더 입력하기</span>
             <svg class="chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
           </button>

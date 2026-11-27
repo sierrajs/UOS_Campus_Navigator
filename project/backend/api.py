@@ -12,7 +12,8 @@ from werkzeug.exceptions import BadRequest
 from project.course_catalog import korean_initials, normalize_search_text, _is_subsequence
 from project.uos_api import parse_class_locations
 from .data import KIOSK_ID_PATTERN
-from .errors import invalid, not_found
+from .errors import ApiError, invalid, not_found
+from .wise_cache import timetable_catalog
 
 api = Blueprint("v1", __name__)
 
@@ -27,6 +28,22 @@ def wise():
 
 def active_term():
     return current_app.config["ACTIVE_YEAR"], current_app.config["ACTIVE_TERM"]
+
+
+def search_source():
+    source = request.args.get("source")
+    if source is not None and source not in ("cache", "live"):
+        invalid("source", "cache 또는 live를 입력하세요.")
+    return source or current_app.config["WISE_SEARCH_SOURCE"]
+
+
+def search_snapshot(source, *, allow_bundled_catalog=False):
+    if source == "live":
+        return None
+    snapshot = current_app.extensions["wise_cache"].read()
+    if snapshot is None and source == "cache" and not (allow_bundled_catalog and data().catalog):
+        raise ApiError(503, "CACHE_UNAVAILABLE", "현재 학기의 검색 캐시가 준비되지 않았습니다.")
+    return snapshot
 
 
 def boolean(name, default=False):
@@ -88,7 +105,12 @@ def meta():
     c = data().catalog_data
     catalog = ({"year": c["year"], "term": c["term"], "courseCount": c["course_count"],
                 "offeringCount": c["offering_count"], "generatedAt": c["generated_at"]} if c else {})
-    return {"currentTerm": {"year": year, "term": term}, "catalog": catalog, "mapVersion": data().version}
+    snapshot = current_app.extensions["wise_cache"].read()
+    cache = {"ready": snapshot is not None, "defaultSource": current_app.config["WISE_SEARCH_SOURCE"]}
+    if snapshot is not None:
+        cache["cachedAt"] = snapshot.fetched_at
+    return {"currentTerm": {"year": year, "term": term}, "catalog": catalog,
+            "mapVersion": data().version, "wiseCache": cache}
 
 
 def course_match(query, course):
@@ -126,12 +148,24 @@ def search():
         invalid("limit", "1~50 사이의 정수를 입력하세요.")
     limit = int(significant_limit)
     needle = normalize_search_text(query)
+    source = search_source()
     items = []
+    cached_at = None
     if kind == "course":
-        catalog = data().catalog
+        snapshot = search_snapshot(source, allow_bundled_catalog=True)
+        if source == "live":
+            year, term = active_term()
+            timetable, cached_at = wise().timetable(year, term, fresh=True)
+            catalog, course_rows = timetable_catalog(timetable, year, term)
+        elif snapshot is not None:
+            catalog, course_rows = snapshot.catalog, snapshot.course_rows
+            cached_at = snapshot.fetched_at
+        else:
+            catalog, course_rows = data().catalog, data().course_rows
+            cached_at = (data().catalog_data or {}).get("generated_at")
+        courses = {course.name: course for course in catalog.courses} if catalog else {}
         for name in catalog.resolve(query, limit=limit) if catalog else []:
-            row = data().course_rows[name]
-            course = next(c for c in catalog.courses if c.name == name)
+            row, course = course_rows[name], courses[name]
             items.append({"type": kind, "name": name, "aliases": list(course.aliases),
                           "departments": row.get("departments", []), "sectionCount": row.get("section_count", 0),
                           "matchType": course_match(query, course)})
@@ -160,7 +194,8 @@ def search():
                 items.append({"type": kind, "building": data().ref(bid), "matchedAlias": alias, "matchType": match})
         items.sort(key=lambda x: (ranks[x["matchType"]], int(x["building"]["id"])))
     else:
-        rows, _ = wise().rooms()
+        snapshot = search_snapshot(source)
+        rows, cached_at = (snapshot.rooms, snapshot.fetched_at) if snapshot else wise().rooms(fresh=source == "live")
         for bid, room in data().room_rows(rows):
             b = data().buildings[bid]
             candidates = [room["room"], f"{bid}-{room['room']}",
@@ -173,19 +208,32 @@ def search():
                 items.append({"type": kind, "building": data().ref(bid), "room": room["room"],
                               "spaceName": room["spaceName"], "matchType": match})
         items.sort(key=lambda x: (("exact", "room_prefix", "space_name").index(x["matchType"]), int(x["building"]["id"]), x["room"]))
-    return {"type": kind, "query": query, "items": items[:limit]}
+    result = {"type": kind, "query": query, "items": items[:limit]}
+    if cached_at is not None:
+        result["cachedAt"] = cached_at
+    return result
 
 
 @api.get("/courses/sections")
 def sections():
     name = text("name", 100)
     year, term = active_term()
+    source = search_source()
+    snapshot = search_snapshot(source)
+    timetable = cached_at = None
+    catalog, course_rows = data().catalog, data().course_rows
+    if snapshot is not None:
+        timetable, cached_at = snapshot.timetable, snapshot.fetched_at
+        catalog, course_rows = snapshot.catalog, snapshot.course_rows
+    elif source == "live":
+        timetable, cached_at = wise().timetable(year, term, fresh=True)
+        catalog, course_rows = timetable_catalog(timetable, year, term)
     # A selection from /search supplies the exact canonical spelling. Resolve
     # aliases only when it isn't a canonical title, otherwise names differing
     # only in whitespace/punctuation can leak unrelated sections into results.
-    resolved = [name] if name in data().course_rows else data().catalog.resolve(name) if data().catalog else []
+    resolved = [name] if name in course_rows else catalog.resolve(name) if catalog else []
     approved = None
-    if not resolved:
+    if not resolved and snapshot is None and source == "auto":
         subjects, _ = wise().subjects(year, term, name)
         resolved = sorted({str(r.get("SUBJECT_NM") or "").strip() for r in subjects} - {""})
         if name in resolved:
@@ -193,9 +241,13 @@ def sections():
         approved = {(str(r.get("SUBJECT_NO") or ""), str(r.get("DVCL_NO") or "")) for r in subjects
                     if str(r.get("SUBJECT_NM") or "").strip() in resolved}
     if not resolved:
-        return {"year": year, "term": term, "resolvedNames": [], "sections": []}
-    timetable, cached_at = wise().timetable(year, term)
-    rooms, _ = wise().rooms()
+        result = {"year": year, "term": term, "resolvedNames": [], "sections": []}
+        if cached_at is not None:
+            result["cachedAt"] = cached_at
+        return result
+    if timetable is None:
+        timetable, cached_at = wise().timetable(year, term)
+    rooms = snapshot.rooms if snapshot else wise().rooms(fresh=source == "live")[0]
     room_index = {(bid, r["room"]): r for bid, r in data().room_rows(rooms)}
     grouped = {}
     for row in timetable:
@@ -243,7 +295,9 @@ def entrances(bid):
 def rooms(bid):
     data().building(building_id(bid))
     needle = normalize_search_text(text("q", 50, False))
-    rows, cached_at = wise().rooms()
+    source = search_source()
+    snapshot = search_snapshot(source)
+    rows, cached_at = (snapshot.rooms, snapshot.fetched_at) if snapshot else wise().rooms(fresh=source == "live")
     items = [room for building, room in data().room_rows(rows) if building == bid and
              (not needle or needle in normalize_search_text(room["room"]) or needle in normalize_search_text(room["spaceName"] or ""))]
     return {"building": data().ref(bid), "cachedAt": cached_at, "items": sorted(items, key=lambda r: r["room"])}

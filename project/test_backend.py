@@ -59,8 +59,11 @@ class FakeWise:
 class BackendTests(unittest.TestCase):
     def setUp(self):
         self.upstream = FakeWise()
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
         self.app = create_app({"TESTING": True, "WISE_API_KEY": "", "WISE_CLIENT": self.upstream,
-                               "ACTIVE_YEAR": "2026", "ACTIVE_TERM": "20", "RATE_LIMIT_PER_MINUTE": 0})
+                               "ACTIVE_YEAR": "2026", "ACTIVE_TERM": "20", "RATE_LIMIT_PER_MINUTE": 0,
+                               "WISE_CACHE_DIR": temporary.name, "WISE_SEARCH_SOURCE": "auto"})
         self.client = self.app.test_client()
         self.data = self.app.extensions["campus"]
 
@@ -583,10 +586,89 @@ class BackendTests(unittest.TestCase):
             self.assertFalse(self.client.get("/v1/health").json["wiseApiReachable"])
 
     def test_missing_key_still_serves_local_endpoints(self):
-        app = create_app({"WISE_API_KEY": "", "RATE_LIMIT_PER_MINUTE": 0})
+        app = create_app({**self.app.config, "WISE_CLIENT": None})
         client = app.test_client()
         self.assertEqual(client.get("/v1/map/graph").status_code, 200)
         self.assertEqual(client.get("/v1/buildings/19/rooms").status_code, 502)
+
+    def test_cache_search_before_refresh_never_calls_wise(self):
+        self.app.config["WISE_SEARCH_SOURCE"] = "cache"
+        course = self.contract(self.client.get("/v1/search?type=course&q=창공기설"), "/search")
+        self.assertEqual(course["items"][0]["name"], "창의공학기초설계")
+        for query, operation in (
+            ("/v1/search?type=room&q=19-101", "/search"),
+            ("/v1/courses/sections?name=창공기설", "/courses/sections"),
+            ("/v1/buildings/19/rooms", "/buildings/{buildingId}/rooms"),
+        ):
+            with self.subTest(operation=operation):
+                body = self.contract(self.client.get(query), operation, status=503)
+                self.assertEqual(body["code"], "CACHE_UNAVAILABLE")
+        bad = self.client.get("/v1/search?type=course&q=창공기설&source=invalid")
+        self.assertEqual(self.contract(bad, "/search", status=400)["errors"][0]["field"], "source")
+        self.assertFalse(self.client.get("/v1/meta").json["wiseCache"]["ready"])
+        self.assertFalse(self.upstream.calls)
+
+    def test_refresh_is_shared_and_live_bypasses_cached_results(self):
+        worker = create_app(self.app.config).test_cli_runner()
+        refresh = worker.invoke(args=["refresh-wise-cache"])
+        self.assertEqual(refresh.exit_code, 0, refresh.output)
+        calls_from_refresh = self.upstream.calls.copy()
+        self.upstream.error = TimeoutError()
+        course = self.contract(
+            self.client.get("/v1/search?type=course&q=신규테스트&source=cache"), "/search",
+        )
+        self.assertEqual(course["items"][0]["name"], "신규테스트과목")
+        sections = self.contract(self.client.get(
+            "/v1/courses/sections?name=신규테스트과목&source=cache"), "/courses/sections")
+        self.assertEqual(sections["sections"][0]["meetings"][0]["spaceName"], "강의실")
+        room = self.contract(self.client.get("/v1/search?type=room&q=19-101&source=cache"), "/search")
+        self.assertEqual(room["items"][0]["room"], "101")
+        meta = self.contract(self.client.get("/v1/meta"), "/meta")["wiseCache"]
+        self.assertEqual(meta, {"ready": True, "defaultSource": "auto", "cachedAt": course["cachedAt"]})
+        self.assertEqual(sections["cachedAt"], course["cachedAt"])
+        self.assertEqual(self.upstream.calls, calls_from_refresh)
+
+        self.upstream.error = None
+        service = self.app.extensions["wise"]
+        service.timetable("2026", "20")
+        changed = [{"SUBJECT_NO": "CHANGED", "DVCL_NO": "01", "SUBJECT_NM": "실시간과목",
+                    "CLASS_NM": "금[1]/19-101"}]
+        with patch.object(self.upstream, "timetable_rows", return_value=changed) as live:
+            found = self.contract(
+                self.client.get("/v1/search?type=course&q=실시간&source=live"), "/search",
+            )
+            self.assertEqual(found["items"][0]["name"], "실시간과목")
+            sections = self.contract(self.client.get(
+                "/v1/courses/sections?name=실시간과목&source=live"), "/courses/sections")
+            self.assertEqual(sections["sections"][0]["subjectNo"], "CHANGED")
+            self.assertEqual(live.call_count, 2)
+        still_cached = self.client.get("/v1/search?type=course&q=실시간&source=cache")
+        self.assertEqual(still_cached.json["items"], [])
+
+    def test_periodic_refresh_preserves_previous_file_on_partial_failure(self):
+        worker = create_app({**self.app.config, "WISE_CACHE_REFRESH_INTERVAL_SECONDS": 300}).test_cli_runner()
+        self.assertEqual(worker.invoke(args=["refresh-wise-cache"]).exit_code, 0)
+        path = self.app.extensions["wise_cache"].path
+        original = path.read_bytes()
+        original_rooms = self.client.get("/v1/buildings/19/rooms?source=cache").json
+        changed_rooms = [{"BUILDING_NM": "정보기술관", "ROOM_NM": "102", "ROOM_CD": "r102", "SPCE_NM": "새 강의실"}]
+
+        def between_runs(seconds):
+            self.assertEqual(seconds, 300)
+            if sleep.call_count == 1:
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(self.client.get("/v1/buildings/19/rooms?source=cache").json, original_rooms)
+                return
+            raise StopIteration
+
+        with patch.object(self.upstream, "_building_rows", side_effect=[TimeoutError(), changed_rooms]), \
+             patch("project.backend.wise_cache_cli.time.sleep", side_effect=between_runs) as sleep:
+            watched = worker.invoke(args=["refresh-wise-cache", "--watch"])
+        self.assertIsInstance(watched.exception, StopIteration, watched.output)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertIn("updated at", watched.output)
+        self.assertEqual(self.client.get("/v1/buildings/19/rooms?source=cache").json["items"][0]["room"], "102")
+        self.assertNotEqual(path.read_bytes(), original)
 
     def test_expired_cache_refetches_and_failures_are_not_cached(self):
         service = self.app.extensions["wise"]

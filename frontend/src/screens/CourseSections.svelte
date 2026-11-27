@@ -8,9 +8,10 @@
   import PageHead from '../components/PageHead.svelte';
   import Stepper from '../components/Stepper.svelte';
   import MiniMap from '../components/MiniMap.svelte';
+  import CourseLookupSource from '../components/CourseLookupSource.svelte';
 
-  /** @type {{ course: { name: string }, kiosk: any, onback: () => void, onroute: (id: string) => void }} */
-  let { course, kiosk, onback, onroute } = $props();
+  /** @type {{ course: { name: string }, kiosk: any, source: 'cache' | 'live', onsourcechange: (source: 'cache' | 'live') => void, onback: () => void, onroute: (id: string) => void }} */
+  let { course, kiosk, source, onsourcechange, onback, onroute } = $props();
 
   let sections = $state([]);
   let loading = $state(true);
@@ -27,15 +28,25 @@
   const today = $derived(DAYS[at.getDay()]);
   const nowMin = $derived(at.getHours() * 60 + at.getMinutes());
 
-  onMount(async () => {
-    try {
-      const res = await api.courseSections(course.name);
-      sections = res.sections ?? [];
-    } catch (e) {
-      error = e.message || '분반 정보를 받지 못했어요. 잠시 후 다시 해 주세요.';
-    } finally {
-      loading = false;
-    }
+  $effect(() => {
+    const name = course.name;
+    const mode = source;
+    const controller = new AbortController();
+    sections = [];
+    error = '';
+    selectedKey = null;
+    loading = true;
+    api.courseSections(name, mode, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) sections = res.sections ?? [];
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) error = e.message || '분반 정보를 받지 못했어요. 잠시 후 다시 해 주세요.';
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) loading = false;
+      });
+    return () => controller.abort();
   });
 
   const rows = $derived(
@@ -98,6 +109,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
         지금 <b>{today}요일 {clockText(nowMin)}</b> · 오늘 수업 순서로 보여 드려요
       </span>
+      <div class="source-control"><CourseLookupSource {source} onchange={onsourcechange} /></div>
     </div>
 
     <div class="days" role="group" aria-label="요일로 거르기">
@@ -111,7 +123,7 @@
         <span>오늘</span><span>분반</span><span>요일 · 시간</span><span>장소</span><span>교수</span><span></span>
       </div>
       {#if loading}
-        <div class="center">분반 정보를 받는 중이에요…</div>
+        <div class="center" role="status">{source === 'live' ? '학교 API에서 분반을 조회하는 중이에요…' : '분반 정보를 받는 중이에요…'}</div>
       {:else if error}
         <div class="center"><b>{error}</b></div>
       {:else if visible.length === 0}
@@ -208,8 +220,9 @@
   .left { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
   .num { font-family: var(--font-num); }
 
-  .info { display: flex; align-items: center; gap: 14px; height: 40px; flex-shrink: 0; font-size: 19px; color: #3f4552; }
+  .info { display: flex; align-items: center; gap: 14px; min-height: 48px; flex-shrink: 0; font-size: 19px; color: #3f4552; }
   .info b { color: var(--ink); }
+  .source-control { margin-left: auto; }
   .sep { width: 1px; height: 18px; background: #c9cfd9; }
   .clock { display: flex; align-items: center; gap: 8px; }
   .clock svg { width: 20px; height: 20px; fill: none; stroke: #3f4552; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

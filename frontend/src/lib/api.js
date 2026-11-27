@@ -118,8 +118,8 @@ const MockApi = {
   }
 };
 
-async function request(path, body) {
-  const init = { headers: { Accept: 'application/json' } };
+async function request(path, body, options) {
+  const init = { ...options, headers: { Accept: 'application/json' } };
   if (body !== undefined) {
     init.method = 'POST';
     init.headers['Content-Type'] = 'application/json';
@@ -138,7 +138,7 @@ async function request(path, body) {
   }
   return res.json();
 }
-const get = (path) => request(path);
+const get = (path, options) => request(path, undefined, options);
 
 // 경로 요청에 보낼 지도 버전. 409(MAP_VERSION_MISMATCH)를 받으면 서버가 알려 준 버전으로 바꿔 한 번 더 요청한다.
 // includeGeometry=true 로 선 좌표를 함께 받으므로 그래프를 따로 캐시하지 않아도 된다.
@@ -169,8 +169,10 @@ const ServerApi = {
   notices: () => get('/notices?kioskId=' + q(CONFIG.kioskId)),
   health: () => get('/health'),
   searchBuildings: (text) => get(`/search?type=building&limit=24&q=${q(text.trim())}`),
-  searchCourses: (text) => get(`/search?type=course&limit=20&q=${q(text.trim())}`),
-  courseSections: (name) => get('/courses/sections?name=' + q(name)),
+  searchCourses: (text, source = 'cache', signal) =>
+    get(`/search?type=course&limit=20&q=${q(text.trim())}&source=${q(source)}`, { signal, cache: 'no-store' }),
+  courseSections: (name, source = 'cache', signal) =>
+    get(`/courses/sections?name=${q(name)}&source=${q(source)}`, { signal, cache: 'no-store' }),
   route: (kiosk, buildingId) => postRoute(kiosk, buildingId)
 };
 

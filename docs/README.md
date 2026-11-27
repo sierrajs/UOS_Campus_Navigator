@@ -72,14 +72,9 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/v1/routes?includeGeom
 
 `project/.env`의 설정 이름과 기본값은 `.env.example`에 정리했습니다.
 Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
-`WISE_CACHE_TTL_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `CORS_ALLOWED_ORIGINS`를 읽고 같은 이름의 시스템 환경변수를 우선합니다.
-기존 `.env`에 `apiKey`만 있어도 2026년 2학기·30초 타임아웃·24시간 캐시로 동작합니다.
-설정 학기의 카탈로그가 없으면 다른 학기 카탈로그를 사용하지 않고, 분반 조회 시 WISE에 문의합니다.
-
-성공한 WISE 응답은 Flask 프로세스 메모리에 캐시하고, `cachedAt`은 취득 완료 시각입니다.
-만료 후 조회가 실패하면 오류를 반환하며 오래된 응답을 최신 결과로 반환하지 않습니다.
-재시작하면 캐시는 사라지며 여러 프로세스가 공유하지 않습니다.
-`/health`는 WISE를 직접 호출하지 않고, 실제 호출이 발생한 뒤 `wiseApiReachable`을 반환합니다.
+`WISE_CACHE_TTL_SECONDS`, `WISE_SEARCH_SOURCE`, `WISE_CACHE_DIR`, `WISE_CACHE_REFRESH_INTERVAL_SECONDS`,
+`RATE_LIMIT_PER_MINUTE`, `CORS_ALLOWED_ORIGINS`를 읽고 같은 이름의 시스템 환경변수를 우선합니다.
+`/health`의 `wiseApiReachable`은 해당 Flask 프로세스가 가장 최근에 실행한 WISE 요청의 결과입니다.
 
 건물·출입구·키오스크·공지 등록 데이터는 `project/data/backend_config.json`입니다.
 정보기술관은 명세의 `19`로 통일했습니다. 기존 출입구 원본의 번호 `20`은 보존하고 API 매핑에서 교정했습니다.
@@ -108,6 +103,31 @@ Flask는 `apiKey`, `ACTIVE_YEAR`, `ACTIVE_TERM`, `WISE_TIMEOUT_SECONDS`,
 확인 데이터 부족·계단 없는 경로 부재 시 일반 경로와 미적용 이유를 반환합니다. 실내 경로는 없습니다.
 모든 오류는 `application/problem+json`과 `X-Request-Id`에 대응합니다.
 기본 IP별 요청 한도는 분당 120회이며 `/v1/health`는 제외합니다.
+
+### WISE 검색 방식과 캐시 갱신
+
+`GET /v1/search?type=course`, `GET /v1/search?type=room`, `GET /v1/courses/sections`,
+`GET /v1/buildings/{buildingId}/rooms`의 쿼리에 `source`를 지정할 수 있습니다.
+
+| 요청 옵션 | 동작 |
+| --- | --- |
+| `source=cache` | 설정 학기의 저장 데이터를 사용합니다. 저장 캐시가 준비되기 전에는 배포된 카탈로그로 교과목명을 검색할 수 있습니다. 분반·강의실 조회에 필요한 데이터가 없으면 `503 CACHE_UNAVAILABLE`을 반환합니다. |
+| `source=live` | WISE에서 시간표 또는 강의실 데이터를 새로 받아 검색합니다. 교과목은 받은 시간표에서 정식명·줄임말·초성으로 검색할 수 있습니다. |
+| 생략 | `WISE_SEARCH_SOURCE`를 사용합니다. 기본값인 `auto`는 저장 캐시를 우선 사용합니다. 준비 전에는 기존 카탈로그 검색과 필요 시 WISE 조회를 사용합니다. 이때 프로세스 메모리의 WISE 응답 보관 시간은 `WISE_CACHE_TTL_SECONDS`로 정합니다. |
+
+건물명 검색은 캠퍼스 지도 데이터를 사용합니다. `GET /v1/meta`의 `wiseCache`에서 저장 캐시 준비 여부와 마지막 갱신 시각을 확인할 수 있습니다.
+
+저장소 루트에서 캐시를 한 번 생성하거나 별도 터미널에서 주기 갱신을 실행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app project.backend refresh-wise-cache
+.\.venv\Scripts\python.exe -m flask --app project.backend refresh-wise-cache --watch
+```
+
+`--watch`는 시작 즉시 갱신하고 `WISE_CACHE_REFRESH_INTERVAL_SECONDS`마다 다시 실행합니다. 기본 간격은 6시간입니다.
+갱신 프로세스는 서버와 같은 학기 및 캐시 디렉터리 설정으로 하나를 실행합니다. 기본 저장 위치는 `tmp/wise-cache/<학년도>_<학기>.json`입니다.
+시간표와 강의실을 모두 받아 파일을 교체하면 Flask가 다음 조회부터 새 파일을 사용합니다.
+갱신에 실패하면 이전 캐시를 계속 사용하고, 응답의 `cachedAt`에는 그 데이터의 실제 취득 시각이 남습니다.
 
 ### 프론트엔드 CORS 설정
 

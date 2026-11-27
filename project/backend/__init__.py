@@ -14,6 +14,7 @@ from .data import CampusData
 from .errors import ApiError
 from .routing import Router
 from .wise import WiseService
+from .wise_cache import WiseCache
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,6 +56,9 @@ def create_app(config=None):
         ACTIVE_TERM=setting("ACTIVE_TERM", "20"), WISE_API_KEY=setting("apiKey", ""),
         WISE_TIMEOUT_SECONDS=float(setting("WISE_TIMEOUT_SECONDS", "30")),
         WISE_CACHE_TTL_SECONDS=float(setting("WISE_CACHE_TTL_SECONDS", "86400")),
+        WISE_CACHE_REFRESH_INTERVAL_SECONDS=float(setting("WISE_CACHE_REFRESH_INTERVAL_SECONDS", "21600")),
+        WISE_CACHE_DIR=setting("WISE_CACHE_DIR", "tmp/wise-cache"),
+        WISE_SEARCH_SOURCE=setting("WISE_SEARCH_SOURCE", "auto"),
         RATE_LIMIT_PER_MINUTE=int(setting("RATE_LIMIT_PER_MINUTE", "120")),
         CORS_ALLOWED_ORIGINS=setting("CORS_ALLOWED_ORIGINS", ""),
         MAX_CONTENT_LENGTH=65536,
@@ -63,11 +67,13 @@ def create_app(config=None):
         app.config.update(config)
     if not re.fullmatch(r"[0-9]{4}", app.config["ACTIVE_YEAR"]) or app.config["ACTIVE_TERM"] not in ("10", "20"):
         raise ValueError("ACTIVE_YEAR must be four digits; ACTIVE_TERM must be 10 or 20")
-    for name in ("WISE_TIMEOUT_SECONDS", "WISE_CACHE_TTL_SECONDS"):
+    for name in ("WISE_TIMEOUT_SECONDS", "WISE_CACHE_TTL_SECONDS", "WISE_CACHE_REFRESH_INTERVAL_SECONDS"):
         if not math.isfinite(app.config[name]) or app.config[name] <= 0:
             raise ValueError(f"{name} must be a positive finite number")
     if app.config["RATE_LIMIT_PER_MINUTE"] < 0:
         raise ValueError("RATE_LIMIT_PER_MINUTE must be nonnegative")
+    if app.config["WISE_SEARCH_SOURCE"] not in ("auto", "cache", "live"):
+        raise ValueError("WISE_SEARCH_SOURCE must be auto, cache or live")
     allowed_origins = _cors_origins(app.config["CORS_ALLOWED_ORIGINS"])
     api_methods = {"GET", "HEAD", "POST"}
     campus = CampusData(app.config["DATA_ROOT"], app.config["ACTIVE_YEAR"], app.config["ACTIVE_TERM"])
@@ -75,6 +81,9 @@ def create_app(config=None):
     app.extensions["router"] = Router(campus)
     app.extensions["wise"] = WiseService(app.config["WISE_API_KEY"], app.config["WISE_TIMEOUT_SECONDS"],
                                           app.config["WISE_CACHE_TTL_SECONDS"], app.config.get("WISE_CLIENT"))
+    app.extensions["wise_cache"] = WiseCache(
+        Path(app.config["DATA_ROOT"]) / app.config["WISE_CACHE_DIR"], app.config["ACTIVE_YEAR"], app.config["ACTIVE_TERM"],
+    )
     limits, limits_lock = {}, Lock()
 
     @app.before_request
@@ -124,7 +133,8 @@ def create_app(config=None):
     @app.errorhandler(ApiError)
     def api_error(exc):
         titles = {400: "잘못된 요청", 404: "찾을 수 없음", 409: "지도 버전 불일치",
-                  422: "경로 안내 불가", 429: "요청이 너무 많음", 502: "학교 API 오류", 504: "학교 API 응답 지연"}
+                  422: "경로 안내 불가", 429: "요청이 너무 많음", 502: "학교 API 오류",
+                  503: "검색 캐시 준비 중", 504: "학교 API 응답 지연"}
         body = {"type": f"urn:uos-nav:problem:{exc.code.lower().replace('_', '-')}",
                 "title": titles.get(exc.status, "요청 처리 오류"), "status": exc.status,
                 "detail": exc.detail, "code": exc.code, "requestId": g.request_id,
@@ -160,5 +170,7 @@ def create_app(config=None):
     from .documentation import register_documentation
     register_documentation(app)
     from .kiosk_cli import set_kiosk
+    from .wise_cache_cli import refresh_wise_cache
     app.cli.add_command(set_kiosk)
+    app.cli.add_command(refresh_wise_cache)
     return app

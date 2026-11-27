@@ -19,12 +19,12 @@ class WiseService:
         self.lock = RLock()
         self.reachable = None
 
-    def _get(self, key, fetch):
+    def _get(self, key, fetch, *, fresh=False):
         # Only requests for the same cache key share a refresh. Never hold the
         # metadata lock during a network call or while waiting on another one.
         with self.lock:
             cached = self.cache.get(key)
-            if cached and time.monotonic() < cached[0]:
+            if not fresh and cached and time.monotonic() < cached[0]:
                 return cached[1], cached[2]
             pending = self.inflight.get(key)
             owner = pending is None
@@ -70,11 +70,11 @@ class WiseService:
                 raise ApiError(504, "UPSTREAM_TIMEOUT", "학교 API 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.") from None
             raise ApiError(502, "UPSTREAM_ERROR", "학교 API를 조회할 수 없습니다. 잠시 후 다시 시도해 주세요.") from None
 
-    def timetable(self, year, term):
-        return self._get(("timetable", year, term), lambda: self.client.timetable_rows(year, term))
+    def timetable(self, year, term, *, fresh=False):
+        return self._get(("timetable", year, term), lambda: self.client.timetable_rows(year, term), fresh=fresh)
 
-    def rooms(self):
-        return self._get(("rooms",), lambda: self.client._building_rows())
+    def rooms(self, *, fresh=False):
+        return self._get(("rooms",), lambda: self.client._building_rows(), fresh=fresh)
 
     def subjects(self, year, term, name):
         return self._get(("subjects", year, term, name), lambda: self.client._subject_rows(year, term, name))

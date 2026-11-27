@@ -133,6 +133,7 @@ paths:
           example: course
         - $ref: '#/components/parameters/Query'
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/SearchSource'
       responses:
         '200':
           description: OK
@@ -176,6 +177,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/CacheUnavailable' }
         '504': { $ref: '#/components/responses/UpstreamTimeout' }
 
   /courses/sections:
@@ -187,7 +189,7 @@ paths:
         `GET /search?type=course`에서 고른 정식 교과목명으로 분반, 교수, 수업시간, 건물·강의실을 조회합니다.
         학기는 백엔드 설정 학기이며, 응답의 `year`·`term`으로 알려 줍니다.
         백엔드는 WISE 시간표의 `CLASS_NM`에서 건물 번호(`buildingId`)·강의실을 파싱하고,
-        건물·강의실 API로 공간명을 보강합니다. WISE 응답은 백엔드에서 캐시하며 `cachedAt`으로 알려 줍니다.
+        건물·강의실 데이터로 공간명을 보강합니다. `cachedAt`은 사용한 시간표 또는 저장 캐시의 취득 시각입니다.
 
         교과목명이 한글이라 path 대신 query로 받습니다. 줄임말이 오면 백엔드가 해석해 `resolvedNames`에 담습니다.
       parameters:
@@ -197,6 +199,7 @@ paths:
           description: 교과목명 (정식명 권장, 줄임말 허용)
           schema: { type: string, minLength: 1, maxLength: 100 }
           example: 창의공학기초설계
+        - $ref: '#/components/parameters/SearchSource'
       responses:
         '200':
           description: OK (결과가 없으면 `sections`가 빈 배열)
@@ -222,6 +225,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/CacheUnavailable' }
         '504': { $ref: '#/components/responses/UpstreamTimeout' }
 
   /buildings:
@@ -307,9 +311,10 @@ paths:
       tags: [buildings]
       operationId: listRooms
       summary: 건물 내 강의실·공간 목록
-      description: WISE 건물·강의실 API 기반이며, 백엔드에서 캐시해 반환합니다.
+      description: WISE 건물·강의실 데이터를 저장 캐시 또는 실시간 조회로 반환합니다.
       parameters:
         - $ref: '#/components/parameters/BuildingId'
+        - $ref: '#/components/parameters/SearchSource'
         - name: q
           in: query
           required: false
@@ -332,6 +337,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/CacheUnavailable' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '504': { $ref: '#/components/responses/UpstreamTimeout' }
 
@@ -597,6 +603,14 @@ components:
       name: limit
       in: query
       schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    SearchSource:
+      name: source
+      in: query
+      description: |
+        `cache`는 저장 데이터만 사용합니다. 교과목명 검색에는 배포된 카탈로그도 사용할 수 있습니다.
+        `live`는 학교 API에서 데이터를 새로 받아 조회합니다.
+        생략 시 서버 설정을 사용합니다. 건물명 검색은 캠퍼스 지도 데이터를 사용합니다.
+      schema: { type: string, enum: [cache, live] }
     BuildingId:
       name: buildingId
       in: path
@@ -676,6 +690,11 @@ components:
             detail: 학교 API가 HTTP 500 오류를 반환했습니다.
             code: UPSTREAM_ERROR
             requestId: 01HZX3K9Q2V7
+    CacheUnavailable:
+      description: 요청에 필요한 학기별 저장 캐시가 준비되지 않았습니다.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     UpstreamTimeout:
       description: 학교 WISE API 응답 지연
       content:
@@ -810,6 +829,13 @@ components:
             offeringCount: { type: integer, example: 3024 }
             generatedAt: { type: string, format: date-time }
         mapVersion: { $ref: '#/components/schemas/MapVersion' }
+        wiseCache:
+          type: object
+          required: [ready, defaultSource]
+          properties:
+            ready: { type: boolean, description: 현재 학기의 저장 캐시 준비 여부 }
+            defaultSource: { type: string, enum: [auto, cache, live] }
+            cachedAt: { type: string, format: date-time }
 
     MapManifest:
       type: object
@@ -903,6 +929,7 @@ components:
           enum: [course, building, room]
           description: 요청한 검색 대상 (그대로 돌려줌)
         query: { type: string }
+        cachedAt: { type: string, format: date-time, description: 검색에 사용한 데이터의 취득 시각 }
         items:
           type: array
           description: '`type`과 같은 종류의 항목만 들어 있습니다.'
@@ -1306,6 +1333,7 @@ components:
             - DESTINATION_CLOSED
             - RATE_LIMITED
             - UPSTREAM_ERROR
+            - CACHE_UNAVAILABLE
             - UPSTREAM_TIMEOUT
             - INTERNAL_ERROR
         requestId:

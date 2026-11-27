@@ -2,6 +2,7 @@
 
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from tempfile import TemporaryDirectory
 from threading import Event
 
 from project.backend import create_app
@@ -11,8 +12,11 @@ from project.test_backend import FakeWise
 class ReviewRegressionTests(unittest.TestCase):
     def setUp(self):
         self.upstream = FakeWise()
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
         self.app = create_app({"TESTING": True, "WISE_API_KEY": "", "WISE_CLIENT": self.upstream,
-                               "ACTIVE_YEAR": "2026", "ACTIVE_TERM": "20", "RATE_LIMIT_PER_MINUTE": 0})
+                               "ACTIVE_YEAR": "2026", "ACTIVE_TERM": "20", "RATE_LIMIT_PER_MINUTE": 0,
+                               "WISE_CACHE_DIR": temporary.name, "WISE_SEARCH_SOURCE": "auto"})
         self.client = self.app.test_client()
 
     def test_long_limit_returns_400_instead_of_500(self):
