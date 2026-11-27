@@ -2,7 +2,7 @@
 import { CAMPUS } from './campus-data.js';
 
 // 주요 시설만 따로 표시하고 나머지 번호 건물은 강의·연구동.
-const FACILITY = new Set(['7', '12', '21', '27']); // 본관, 학생회관, 중앙도서관, 대강당
+const FACILITY = new Set(['7', '12', '21', '27', '29']); // 본관, 학생회관, 중앙도서관, 대강당, 박물관
 
 export const CATEGORIES = {
   fac: { cls: 'fac', label: '주요 시설' },
@@ -18,7 +18,7 @@ const oldName = (name) => {
   return m ? m[1].trim() : null;
 };
 
-/** 번호가 있는 건물 (WISE 건물 번호와 연결된 것) */
+/** 캠퍼스 지도에서 번호가 있는 건물 */
 export const BUILDINGS = CAMPUS.buildings
   .filter(([id]) => id)
   .map(([id, name, ring]) => ({ id, name, short: shortName(name), oldName: oldName(name), cat: catOf(id), ring }));

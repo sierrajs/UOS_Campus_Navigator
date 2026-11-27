@@ -1,5 +1,5 @@
 {
-  "mapVersion": "2026-11-23.2",
+  "mapVersion": "2026-11-27.3",
   "notes": [
     "생활관(22)은 현재 저장 지도에 식별 가능한 Polygon이 없어 목록에서 제외. 좌표 확인 후 추가할 것.",
     "출입구 updatedAt은 원본 관측일이 아닌 기존 데이터 정리 기준일.",
@@ -151,6 +151,14 @@
       "wiseName": "대강당",
       "osmId": "way/224703877",
       "aliases": [],
+      "routingNodeIds": []
+    },
+    "29": {
+      "name": "박물관",
+      "osmId": "way/224705272",
+      "aliases": [
+        "서울시립대학교박물관"
+      ],
       "routingNodeIds": []
     },
     "33": {
@@ -355,7 +363,7 @@
     },
     {
       "id": "music-front",
-      "name": "음악관 외부 계단 쪽 출입구",
+      "name": "음악관 주차장 쪽 출입구",
       "buildingId": "35",
       "location": {
         "latitude": 37.583504,
@@ -365,7 +373,7 @@
       "verificationStatus": "unverified",
       "accessStatus": "unknown",
       "connectedNodeId": 217,
-      "updatedAt": "2026-11-20T00:00:00+09:00"
+      "updatedAt": "2026-11-27T18:22:34+09:00"
     },
     {
       "id": "media-corridor",
@@ -632,6 +640,468 @@
       "accessStatus": "unknown",
       "connectedNodeId": 248,
       "updatedAt": "2026-11-23T01:06:27+09:00"
+    },
+    {
+      "id": "centennial-main-3f",
+      "name": "100주년 기념관 3층 정문",
+      "buildingId": "37",
+      "location": {
+        "latitude": 37.5837176,
+        "longitude": 127.055748
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 250,
+      "updatedAt": "2026-11-27T11:25:35+09:00"
+    },
+    {
+      "id": "centennial-1f",
+      "name": "100주년 기념관 1층 출입구",
+      "buildingId": "37",
+      "location": {
+        "latitude": 37.5844035,
+        "longitude": 127.0557827
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 252,
+      "updatedAt": "2026-11-27T11:25:35+09:00"
+    },
+    {
+      "id": "mirae-main",
+      "name": "미래관 정문",
+      "buildingId": "33",
+      "location": {
+        "latitude": 37.584486,
+        "longitude": 127.0570448
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 253,
+      "updatedAt": "2026-11-27T11:25:35+09:00"
+    },
+    {
+      "id": "design-south",
+      "name": "조형관 남측 출입구",
+      "buildingId": "16",
+      "location": {
+        "latitude": 37.5840135,
+        "longitude": 127.0562748
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 254,
+      "updatedAt": "2026-11-27T11:25:35+09:00"
+    },
+    {
+      "id": "design-northwest",
+      "name": "조형관 북서측 출입구",
+      "buildingId": "16",
+      "location": {
+        "latitude": 37.584353,
+        "longitude": 127.0561532
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 256,
+      "updatedAt": "2026-11-27T11:25:35+09:00"
+    },
+    {
+      "id": "science-east",
+      "name": "과학기술관 출입구 1",
+      "buildingId": "14",
+      "location": {
+        "latitude": 37.5853292,
+        "longitude": 127.0577133
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 276,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "science-recess",
+      "name": "과학기술관 출입구 2",
+      "buildingId": "14",
+      "location": {
+        "latitude": 37.5852684,
+        "longitude": 127.0575933
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 277,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "science-northwest",
+      "name": "과학기술관 출입구 3",
+      "buildingId": "14",
+      "location": {
+        "latitude": 37.5856039,
+        "longitude": 127.0575122
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 278,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "main-north",
+      "name": "본관 출입구 1",
+      "buildingId": "7",
+      "location": {
+        "latitude": 37.584866,
+        "longitude": 127.0575508
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 279,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "main-south",
+      "name": "본관 출입구 2",
+      "buildingId": "7",
+      "location": {
+        "latitude": 37.5847188,
+        "longitude": 127.0577197
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 280,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "law-northeast",
+      "name": "법학관 출입구 1",
+      "buildingId": "20",
+      "location": {
+        "latitude": 37.5824885,
+        "longitude": 127.0573978
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 281,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "law-southwest",
+      "name": "법학관 출입구 2",
+      "buildingId": "20",
+      "location": {
+        "latitude": 37.58215,
+        "longitude": 127.056706
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 282,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "century-northwest",
+      "name": "21세기관 출입구 1",
+      "buildingId": "15",
+      "location": {
+        "latitude": 37.5833821,
+        "longitude": 127.0584765
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 283,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "century-inner-west",
+      "name": "21세기관 출입구 2",
+      "buildingId": "15",
+      "location": {
+        "latitude": 37.5832836,
+        "longitude": 127.0584765
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 284,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "century-inner-east",
+      "name": "21세기관 출입구 3",
+      "buildingId": "15",
+      "location": {
+        "latitude": 37.583257,
+        "longitude": 127.0589818
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 285,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "century-south",
+      "name": "21세기관 출입구 4",
+      "buildingId": "15",
+      "location": {
+        "latitude": 37.5829672,
+        "longitude": 127.0585631
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 286,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "century-east",
+      "name": "21세기관 출입구 5",
+      "buildingId": "15",
+      "location": {
+        "latitude": 37.5830668,
+        "longitude": 127.0590433
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 287,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "zajak-southwest",
+      "name": "자작마루 출입구 1",
+      "buildingId": "18",
+      "location": {
+        "latitude": 37.5828661,
+        "longitude": 127.0575316
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 288,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "zajak-north",
+      "name": "자작마루 출입구 2",
+      "buildingId": "18",
+      "location": {
+        "latitude": 37.5829253,
+        "longitude": 127.0576064
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 289,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "museum-west",
+      "name": "박물관 출입구",
+      "buildingId": "29",
+      "location": {
+        "latitude": 37.5831414,
+        "longitude": 127.0565968
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 290,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "gyeongnong-north",
+      "name": "경농관 출입구 1",
+      "buildingId": "10",
+      "location": {
+        "latitude": 37.5830191,
+        "longitude": 127.0566378
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 291,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "gyeongnong-northwest",
+      "name": "경농관 출입구 2",
+      "buildingId": "10",
+      "location": {
+        "latitude": 37.5829885,
+        "longitude": 127.0560468
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 292,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "engineering-north",
+      "name": "건설공학관 출입구 1",
+      "buildingId": "3",
+      "location": {
+        "latitude": 37.584125,
+        "longitude": 127.0579295
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 293,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "engineering-east",
+      "name": "건설공학관 출입구 2",
+      "buildingId": "3",
+      "location": {
+        "latitude": 37.5840256,
+        "longitude": 127.0581321
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 294,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "engineering-south",
+      "name": "건설공학관 출입구 3",
+      "buildingId": "3",
+      "location": {
+        "latitude": 37.5834579,
+        "longitude": 127.057792
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 295,
+      "updatedAt": "2026-11-27T18:15:25+09:00"
+    },
+    {
+      "id": "jeonnong-west",
+      "name": "전농관 출입구 1",
+      "buildingId": "1",
+      "location": {
+        "latitude": 37.5836314,
+        "longitude": 127.0563206
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 301,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "jeonnong-courtyard",
+      "name": "전농관 출입구 2",
+      "buildingId": "1",
+      "location": {
+        "latitude": 37.5835624,
+        "longitude": 127.0566087
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 302,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "jeonnong-north",
+      "name": "전농관 출입구 3",
+      "buildingId": "1",
+      "location": {
+        "latitude": 37.5836898,
+        "longitude": 127.0567176
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 303,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "convergence-north",
+      "name": "시대융합관 출입구 1",
+      "buildingId": "39",
+      "location": {
+        "latitude": 37.5850028,
+        "longitude": 127.0583358
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 304,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "convergence-southwest",
+      "name": "시대융합관 출입구 2",
+      "buildingId": "39",
+      "location": {
+        "latitude": 37.5847001,
+        "longitude": 127.0584347
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 305,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "convergence-southeast",
+      "name": "시대융합관 출입구 3",
+      "buildingId": "39",
+      "location": {
+        "latitude": 37.584708,
+        "longitude": 127.0586223
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 306,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "music-b1-main",
+      "name": "음악관 지하 1층 주 출입구",
+      "buildingId": "35",
+      "location": {
+        "latitude": 37.5833967,
+        "longitude": 127.0624698
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 307,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
+    },
+    {
+      "id": "music-1f",
+      "name": "음악관 1층 출입구",
+      "buildingId": "35",
+      "location": {
+        "latitude": 37.5833967,
+        "longitude": 127.0624698
+      },
+      "positionSource": "user_provided",
+      "verificationStatus": "unverified",
+      "accessStatus": "unknown",
+      "connectedNodeId": 307,
+      "updatedAt": "2026-11-27T18:22:34+09:00"
     }
   ],
   "kiosks": [

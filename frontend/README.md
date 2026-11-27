@@ -77,7 +77,8 @@ src/
     schedule.js         지금 시각, 교시 → 시각, 분반의 '오늘' 상태
     minimap.js          작은 지도용 좌표 변환
     mock-courses.js     목업 강의·분반 데이터
-    campus-data.js      건물 외곽선과 보행로 데이터 (mapVersion 2026-10-16.1)
+    campus-data.js      공통 바탕 지도와 보행 그래프 로드
+    campus-base.json    건물 외곽선과 안내용 캠퍼스 경계
 ```
 
 ## 학교 로고
@@ -106,4 +107,5 @@ src/
 
 서버 모드에서는 키오스크 설정과 지도 버전을 API에서 조회하고, 경로 요청의
 `includeGeometry=true` 응답에 포함된 선을 지도에 그립니다.
-`campus-data.js`의 내장 지도는 화면의 기본 지도와 목업 데이터에 사용합니다.
+기본 지도는 `campus-base.json`의 건물·경계 도형과 저장소의 [공통 보행 그래프](../aaa/map_graph.json)를 읽습니다.
+Tkinter와 Leaflet 미리보기도 같은 데이터를 사용합니다. 프론트엔드 빌드는 저장소 전체를 받은 상태에서 실행합니다.

@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><title>서울시립대 보행 경로 테스트</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>body{margin:0;font:15px 'Malgun Gothic',sans-serif;color:#20304a}header{padding:16px 24px;background:#fff}h2{margin:0 0 8px}button{padding:8px 14px;margin-right:8px;cursor:pointer}#map{height:calc(100vh - 155px);background:#f1f5f9}#status{padding:12px 24px;background:#eff6ff}small{color:#64748b}</style>
-<header><h2>서울시립대학교 · 보행 경로 테스트</h2><button id="reset">선택 초기화</button><button id="demo">동서 경로 예시</button><button id="it-entrances">정보기술관 출입구 테스트</button><span>출발점을 클릭한 뒤 건물이나 도착점을 선택하세요</span><br><small>빨강: 수정한 안내 경계 · 파랑: 경로 계산에 쓰이는 길 · 보라: 계산된 경로 | 청록: 캠퍼스 출입구 · 주황: 건물 출입구 (피난도 기반 추정 포함)</small></header>
+<header><h2>서울시립대학교 · 보행 경로 테스트</h2><button id="reset">선택 초기화</button><button id="demo">동서 경로 예시</button><button id="it-entrances">정보기술관 출입구 테스트</button><span>출발점을 클릭한 뒤 건물이나 도착점을 선택하세요</span><br><small>빨강: 안내 경계 · 파랑: 보행 그래프 · 보라: 계산된 경로 | 청록: 캠퍼스 출입구 · 주황: 건물 출입구</small></header>
 <style>html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}header{flex-shrink:0}#map{height:auto;flex:1;min-height:180px}#status{flex-shrink:0}</style>
 <div id="map"></div><div id="status" role="status">지도 불러오는 중…</div>
 <style>#map.hide-place-names .leaflet-tooltip:not(.route-label){display:none}.name-toggle{margin-left:12px;white-space:nowrap}</style>
@@ -19,7 +19,50 @@ nameToggle.addEventListener('change',()=>document.querySelector('#map').classLis
 const gateIcon=L.divIcon({className:'entrance-icon',iconSize:[30,30],iconAnchor:[15,15],html:'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#0f766e" stroke="white" stroke-width="2"/><path d="M10 22V8H20V22M7 22H23" fill="none" stroke="white" stroke-width="2"/></svg>'});
 (async()=>{try{const response=await fetch('/entrances.json');if(!response.ok)throw new Error('출입구 데이터 요청 실패');const data=await response.json();for(const gate of data.entrances){const label=document.createElement('span');label.textContent=gate.name;L.marker([gate.coordinates[1],gate.coordinates[0]],{icon:gateIcon,title:gate.name,alt:gate.name,interactive:false,zIndexOffset:1000}).addTo(entranceLayer).bindTooltip(label,{permanent:true,direction:'right',offset:[15,0],className:'entrance-label'});}}catch(e){status.textContent='출입구 표시 실패: '+e.message}})();
 function buildingPointIcon(){return L.divIcon({className:'building-entrance-icon',iconSize:[28,28],iconAnchor:[14,14],html:'<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#f97316" stroke="white" stroke-width="2"/><path d="M10 22V8h10v14M7 22h16" fill="none" stroke="white" stroke-width="2"/></svg>'});}
-(async()=>{try{const response=await fetch('/building-entrances.json');if(!response.ok)throw new Error('건물 출입구 데이터 요청 실패');const data=await response.json();const latlngs=[];const points=[...data.points,...(data.additional_buildings || []).flatMap(building=>building.points)];for(const point of points){const latlng=[point.coordinates[1],point.coordinates[0]];if(data.points.includes(point))latlngs.push(latlng);const label=document.createElement('span');label.textContent=point.name;const popup=document.createElement('div');const title=document.createElement('strong');title.textContent=point.name;const detail=document.createElement('small');detail.textContent=point.evidence;const warning=document.createElement('small');warning.textContent=point.confidence==='user_corrected'?'사용자 현장 좌표 반영 · 측량값 아님':'대피도 기반 추정 좌표 · 현장 미검증';popup.append(title,detail,warning);L.marker(latlng,{icon:buildingPointIcon(),title:point.name,alt:point.name,zIndexOffset:1200}).addTo(buildingEntranceLayer).bindTooltip(label,{permanent:data.points.includes(point),direction:'right',offset:[14,0],className:'building-entrance-label'}).bindPopup(popup);}buildingEntranceBounds=L.latLngBounds(latlngs);}catch(e){status.textContent='건물 출입구 표시 실패: '+e.message}})();
+(async () => {
+    try {
+        const response = await fetch('/building-entrances.json');
+        if (!response.ok) throw new Error('건물 출입구 데이터 요청 실패');
+        const data = await response.json();
+        const groups = new Map();
+        for (const point of [...data.points, ...(data.additional_buildings || []).flatMap(building => building.points)]) {
+            const key = point.coordinates.join(',');
+            const atLocation = groups.get(key) || [];
+            atLocation.push(point);
+            groups.set(key, atLocation);
+        }
+
+        const latlngs = [];
+        for (const atLocation of groups.values()) {
+            const [lng, lat] = atLocation[0].coordinates;
+            const latlng = [lat, lng];
+            const permanent = atLocation.some(point => data.points.includes(point));
+            if (permanent) latlngs.push(latlng);
+            const name = atLocation.map(point => point.name).join(' / ');
+            const label = document.createElement('span');
+            label.textContent = name;
+            const popup = document.createElement('div');
+            for (const point of atLocation) {
+                const title = document.createElement('strong');
+                title.textContent = point.name;
+                const detail = document.createElement('small');
+                detail.textContent = point.evidence;
+                const warning = document.createElement('small');
+                warning.textContent = point.confidence === 'user_corrected'
+                    ? '사용자 현장 좌표 반영 · 측량값 아님'
+                    : '대피도 기반 추정 좌표 · 현장 미검증';
+                popup.append(title, detail, warning);
+            }
+            L.marker(latlng, {icon: buildingPointIcon(), title: name, alt: name, zIndexOffset: 1200})
+                .addTo(buildingEntranceLayer)
+                .bindTooltip(label, {permanent, direction: 'right', offset: [14, 0], className: 'building-entrance-label'})
+                .bindPopup(popup);
+        }
+        buildingEntranceBounds = L.latLngBounds(latlngs);
+    } catch (error) {
+        status.textContent = '건물 출입구 표시 실패: ' + error.message;
+    }
+})();
 function reset() {
     routeRequest++;
     points = [];

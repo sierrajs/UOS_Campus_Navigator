@@ -4,7 +4,6 @@
   import { onMount } from 'svelte';
   import L from 'leaflet';
   import { CAMPUS } from '../lib/campus-data.js';
-  import { CAMPUS_OUTLINE } from '../lib/campus-outline.js';
   import { labelPoint } from '../lib/label-point.js';
   import { BUILDINGS } from '../lib/buildings.js';
   import { ui, selectBuilding } from '../lib/ui.svelte.js';
@@ -15,7 +14,7 @@
   const ll = ([lng, lat]) => [lat, lng]; // GeoJSON [경도, 위도] → Leaflet [위도, 경도]
   const [W, S, E, N] = CAMPUS.bbox;
   const campusBounds = L.latLngBounds([S, W], [N, E]);
-  const outlineLL = CAMPUS_OUTLINE.map(ll);
+  const outlineLL = CAMPUS.outline.map(ll);
   const outlineBounds = L.latLngBounds(outlineLL);
 
   // 고리 넓이 (정렬용 상대값)

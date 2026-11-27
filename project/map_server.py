@@ -14,15 +14,39 @@ if not __package__:
 from project.backend.data import CampusData
 from project.backend.errors import ApiError
 from project.backend.routing import Router, route_coordinates
-from project.campus_routing import ROOT, DATA, WalkingGraph, distance
+from project.campus_routing import ROOT, DATA, distance
+from project.map_display import load_display_map
 
-data=json.loads((DATA/'campus_map.json').read_text(encoding='utf8'))
-graph=WalkingGraph(data)
 campus = CampusData(ROOT.parent)
 router = Router(campus)
+display_map = load_display_map(campus.graph, campus.mapping["buildings"])
+display_paths = {"type": "MultiLineString",
+                 "coordinates": [edge["geometry"]["coordinates"] for edge in campus.graph["edges"]]}
 destinations = {building["osmId"]: bid for bid, building in campus.buildings.items()
                 if building["routingNodeIds"]}
 DEFAULT_PORT = 8766
+
+
+def route_between_points(start, end):
+    closed_edge_ids = campus.closed_edge_ids()
+    node_ids = {nid for edge in campus.graph["edges"]
+                if edge["id"] not in closed_edge_ids and edge.get("accessStatus") != "closed"
+                for nid in (edge["from"], edge["to"])}
+    if not node_ids:
+        raise ValueError("사용 가능한 보행로가 없습니다.")
+    coordinates = {nid: [campus.nodes[nid]["longitude"], campus.nodes[nid]["latitude"]] for nid in sorted(node_ids)}
+    a = min(coordinates, key=lambda nid: distance(start, coordinates[nid]))
+    b = min(coordinates, key=lambda nid: distance(end, coordinates[nid]))
+    snaps = [distance(start, coordinates[a]), distance(end, coordinates[b])]
+    if max(snaps) > 70:
+        raise ValueError("보행로에서 너무 멉니다. 지도에 표시된 길 가까이를 선택해 주세요.")
+    result = router.shortest([(a, a)], [(b, b)], lambda _: True, closed_edge_ids=closed_edge_ids)
+    if result is None:
+        raise ValueError("두 지점의 보행로가 연결되어 있지 않습니다.")
+    _, _, steps = result
+    return {"coordinates": route_coordinates(steps) or [coordinates[a], coordinates[b]],
+            "distance_m": round(sum(edge["distanceM"] for _, _, edge in steps), 1),
+            "snap_m": [round(value, 1) for value in snaps]}
 
 
 def route_to_building(start, osm_id):
@@ -108,18 +132,21 @@ class Handler(BaseHTTPRequestHandler):
                     end = [float(v) for v in q['end'][0].split(',')]
                     if len(end) != 2 or not all(map(math.isfinite, end)):
                         raise ValueError('좌표 형식을 확인해 주세요.')
-                    result = graph.route(start, end)
+                    result = route_between_points(start, end)
                 body=json.dumps(result,ensure_ascii=False).encode(); mime='application/json'
             elif url.path == '/api/building-destinations':
                 names = {osm_id: campus.buildings[bid]["name"] for osm_id, bid in destinations.items()}
                 body = json.dumps(names, ensure_ascii=False).encode()
                 mime = 'application/json'
-            elif url.path=='/api/paths':
-                body=json.dumps({'type':'MultiLineString','coordinates':graph.lines}).encode(); mime='application/json'
+            elif url.path == '/campus.json':
+                body = json.dumps(display_map, ensure_ascii=False).encode()
+                mime = 'application/json'
+            elif url.path == '/api/paths':
+                body = json.dumps(display_paths).encode()
+                mime = 'application/json'
             else:
                 files={
                     '/': (ROOT/'map_preview.html', 'text/html'),
-                    '/campus.json': (DATA/'campus_map.json', 'application/json'),
                     '/entrances.json': (DATA/'campus_entrances.json', 'application/json'),
                     '/building-entrances.json': (DATA/'building_entrances.json', 'application/json'),
                 }

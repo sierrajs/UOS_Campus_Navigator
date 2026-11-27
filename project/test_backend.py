@@ -365,6 +365,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(len(body["geometry"]["coordinates"]), 2)
 
     def test_unregistered_and_missing_destinations(self):
+        self.data.buildings["1"]["routingNodeIds"] = []
         response = self.request_route(destination={"kind": "building", "buildingId": "1"})
         self.assertEqual(self.contract(response, "/routes", "post", 422)["code"], "NO_ROUTING_NODE")
         missing_kiosk = "missing-kiosk-test"

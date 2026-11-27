@@ -179,19 +179,41 @@
     {
       "name": "음악관",
       "osm_id": "way/495622929",
-      "source": "KakaoTalk_20261119_141200259_05.jpg / _06.jpg",
-      "orientation_assumption": "단순화된 OSM 윤곽에서 주출입구 쪽을 보행로가 접근하는 북측 짧은 면으로 추정",
+      "source": "KakaoTalk_20261119_141200259_05.jpg / _06.jpg / 사용자 제공 좌표 및 명칭 정정",
+      "orientation_assumption": "기존 추정 지점은 주차장 쪽 출입구로 표기",
       "points": [
         {
           "id": "music-front",
-          "name": "음악관 외부 계단 쪽 출입구",
+          "name": "음악관 주차장 쪽 출입구",
           "coordinates": [
             127.0626373,
             37.583504
           ],
           "type": "direct_exit",
           "confidence": "estimated",
-          "evidence": "지하 1층 주출입구와 1층 외부 계단이 같은 계단 앞에 있어 한 지점으로 표시. 층별 문 위치에는 차이가 있음"
+          "evidence": "사용자가 주차장 쪽 출입구로 명칭을 정정함"
+        },
+        {
+          "id": "music-b1-main",
+          "name": "음악관 지하 1층 주 출입구",
+          "coordinates": [
+            127.0624698,
+            37.5833967
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "music-1f",
+          "name": "음악관 1층 출입구",
+          "coordinates": [
+            127.0624698,
+            37.5833967
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
         }
       ]
     },
@@ -443,6 +465,438 @@
           "coordinates": [
             127.0591321,
             37.5850224
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "100주년 기념관",
+      "osm_id": "way/618116467",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "centennial-main-3f",
+          "name": "100주년 기념관 3층 정문",
+          "coordinates": [
+            127.055748,
+            37.5837176
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "centennial-1f",
+          "name": "100주년 기념관 1층 출입구",
+          "coordinates": [
+            127.0557827,
+            37.5844035
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "미래관",
+      "osm_id": "way/224707149",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "mirae-main",
+          "name": "미래관 정문",
+          "coordinates": [
+            127.0570448,
+            37.584486
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "조형관",
+      "osm_id": "way/224705928",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "design-south",
+          "name": "조형관 남측 출입구",
+          "coordinates": [
+            127.0562748,
+            37.5840135
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "design-northwest",
+          "name": "조형관 북서측 출입구",
+          "coordinates": [
+            127.0561532,
+            37.584353
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "과학기술관",
+      "osm_id": "way/627291866",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "science-east",
+          "name": "과학기술관 출입구 1",
+          "coordinates": [
+            127.0577133,
+            37.5853292
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "science-recess",
+          "name": "과학기술관 출입구 2",
+          "coordinates": [
+            127.0575933,
+            37.5852684
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "science-northwest",
+          "name": "과학기술관 출입구 3",
+          "coordinates": [
+            127.0575122,
+            37.5856039
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "본관",
+      "osm_id": "way/224705102",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "main-north",
+          "name": "본관 출입구 1",
+          "coordinates": [
+            127.0575508,
+            37.584866
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "main-south",
+          "name": "본관 출입구 2",
+          "coordinates": [
+            127.0577197,
+            37.5847188
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "법학관",
+      "osm_id": "way/224706306",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "law-northeast",
+          "name": "법학관 출입구 1",
+          "coordinates": [
+            127.0573978,
+            37.5824885
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "law-southwest",
+          "name": "법학관 출입구 2",
+          "coordinates": [
+            127.056706,
+            37.58215
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "21세기관",
+      "osm_id": "way/224621587",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "century-northwest",
+          "name": "21세기관 출입구 1",
+          "coordinates": [
+            127.0584765,
+            37.5833821
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "century-inner-west",
+          "name": "21세기관 출입구 2",
+          "coordinates": [
+            127.0584765,
+            37.5832836
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "century-inner-east",
+          "name": "21세기관 출입구 3",
+          "coordinates": [
+            127.0589818,
+            37.583257
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "century-south",
+          "name": "21세기관 출입구 4",
+          "coordinates": [
+            127.0585631,
+            37.5829672
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "century-east",
+          "name": "21세기관 출입구 5",
+          "coordinates": [
+            127.0590433,
+            37.5830668
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "자작마루",
+      "osm_id": "way/224705114",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "zajak-southwest",
+          "name": "자작마루 출입구 1",
+          "coordinates": [
+            127.0575316,
+            37.5828661
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "zajak-north",
+          "name": "자작마루 출입구 2",
+          "coordinates": [
+            127.0576064,
+            37.5829253
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "박물관",
+      "osm_id": "way/224705272",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "museum-west",
+          "name": "박물관 출입구",
+          "coordinates": [
+            127.0565968,
+            37.5831414
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "경농관",
+      "osm_id": "way/224704349",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "gyeongnong-north",
+          "name": "경농관 출입구 1",
+          "coordinates": [
+            127.0566378,
+            37.5830191
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "gyeongnong-northwest",
+          "name": "경농관 출입구 2",
+          "coordinates": [
+            127.0560468,
+            37.5829885
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "건설공학관",
+      "osm_id": "way/224703949",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "engineering-north",
+          "name": "건설공학관 출입구 1",
+          "coordinates": [
+            127.0579295,
+            37.584125
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "engineering-east",
+          "name": "건설공학관 출입구 2",
+          "coordinates": [
+            127.0581321,
+            37.5840256
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "engineering-south",
+          "name": "건설공학관 출입구 3",
+          "coordinates": [
+            127.057792,
+            37.5834579
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "전농관",
+      "osm_id": "way/224704348",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "jeonnong-west",
+          "name": "전농관 출입구 1",
+          "coordinates": [
+            127.0563206,
+            37.5836314
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "jeonnong-courtyard",
+          "name": "전농관 출입구 2",
+          "coordinates": [
+            127.0566087,
+            37.5835624
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "jeonnong-north",
+          "name": "전농관 출입구 3",
+          "coordinates": [
+            127.0567176,
+            37.5836898
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        }
+      ]
+    },
+    {
+      "name": "시대융합관",
+      "osm_id": "way/1223148949",
+      "source": "사용자가 제공한 출입구 좌표",
+      "points": [
+        {
+          "id": "convergence-north",
+          "name": "시대융합관 출입구 1",
+          "coordinates": [
+            127.0583358,
+            37.5850028
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "convergence-southwest",
+          "name": "시대융합관 출입구 2",
+          "coordinates": [
+            127.0584347,
+            37.5847001
+          ],
+          "type": "direct_exit",
+          "confidence": "user_corrected",
+          "evidence": "사용자가 제공한 출입구 좌표"
+        },
+        {
+          "id": "convergence-southeast",
+          "name": "시대융합관 출입구 3",
+          "coordinates": [
+            127.0586223,
+            37.584708
           ],
           "type": "direct_exit",
           "confidence": "user_corrected",

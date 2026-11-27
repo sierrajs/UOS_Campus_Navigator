@@ -1,22 +1,33 @@
-"""Offline Tkinter map for reviewing the OSM campus boundary."""
+"""Offline Tkinter viewer for the frontend campus basemap."""
 import json
 import math
 import tkinter as tk
+from collections import defaultdict
 from pathlib import Path
-from tkinter import ttk, messagebox
+from tkinter import ttk
+
+if __package__:
+    from .map_display import PROJECT_ROOT, load_display_map
+else:
+    from map_display import PROJECT_ROOT, load_display_map
 
 class CampusMap(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('서울시립대학교 · OSM 경계 확인')
+        self.title('서울시립대학교 · 캠퍼스 안내 지도')
         self.geometry('1200x850')
-        path = Path(__file__).with_name('data') / 'campus_map.json'
-        self.data = json.loads(path.read_text(encoding='utf-8'))
-        self.entrances = json.loads(path.with_name('campus_entrances.json').read_text(encoding='utf-8'))['entrances']
-        entrance_data = json.loads(path.with_name('building_entrances.json').read_text(encoding='utf-8'))
-        self.building_entrances = list(entrance_data['points'])
+        data_dir = Path(__file__).with_name('data')
+        graph = json.loads((PROJECT_ROOT / 'aaa/map_graph.json').read_text(encoding='utf-8'))
+        config = json.loads((data_dir / 'backend_config.json').read_text(encoding='utf-8'))
+        self.data = load_display_map(graph, config['buildings'])
+        self.entrances = json.loads((data_dir / 'campus_entrances.json').read_text(encoding='utf-8'))['entrances']
+        entrance_data = json.loads((data_dir / 'building_entrances.json').read_text(encoding='utf-8'))
+        points = list(entrance_data['points'])
         for building in entrance_data.get('additional_buildings', []):
-            self.building_entrances.extend(building['points'])
+            points.extend(building['points'])
+        self.building_entrances = defaultdict(list)
+        for point in points:
+            self.building_entrances[tuple(point['coordinates'])].append(point)
         self.scale = 1
         self.ox = self.oy = 0
         bar = ttk.Frame(self, padding=10)
@@ -27,7 +38,7 @@ class CampusMap(tk.Tk):
         ttk.Checkbutton(bar, text='건물명·출입구명', variable=self.labels, command=self.draw).pack(side='right')
         self.status = tk.StringVar(value='휠: 확대/축소 · 왼쪽 드래그: 이동 · 클릭: 좌표 복사 / 건물명 확인')
         ttk.Label(self, textvariable=self.status, padding=8).pack(side='bottom', fill='x')
-        ttk.Label(self, text='© OpenStreetMap contributors · openstreetmap.org/copyright | OSM 등록 경계이며 측량 경계가 아닙니다.', padding=5).pack(side='bottom')
+        ttk.Label(self, text=self.data['attribution']+' | 안내용 경계', padding=5).pack(side='bottom')
         self.canvas = tk.Canvas(self, background='#f4f6f8', highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.canvas.bind('<Configure>', self.resize)
@@ -78,7 +89,7 @@ class CampusMap(tk.Tk):
             else:
                 foot=props.get('highway') in ('footway','path','pedestrian','steps')
                 item=c.create_line(flat, fill='#4e9bc5' if foot else '#a5abb2', width=2 if foot else 4)
-            name=props.get('name', props.get('highway','이름 없는 건물'))
+            name=props.get('name') or ('보행로' if kind == 'path' else '이름 없는 건물')
             self.item_names[item]=name+' · '+props['osm_id']
             if kind=='building' and props.get('name') and self.labels.get():
                 xs=flat[::2]; ys=flat[1::2]
@@ -100,19 +111,20 @@ class CampusMap(tk.Tk):
             background=c.create_rectangle(box[0]-4,box[1]-3,box[2]+4,box[3]+3,fill='white',outline='#99d5ce')
             c.tag_raise(label)
             for item in (symbol,label,background):self.item_names[item]=entrance['name']
-        for point in self.building_entrances:
-            x,y=self.screen(point['coordinates'])
+        for coordinates, points in self.building_entrances.items():
+            x,y=self.screen(coordinates)
+            name=' / '.join(point['name'] for point in points)
             symbol=c.create_oval(x-11,y-11,x+11,y+11,fill='#f97316',outline='white',width=2,tags=('building_entrance',))
             c.create_text(x,y,text='E',font=('Arial',8,'bold'),fill='white')
-            note='사용자 현장 좌표 반영, 측량값 아님' if point['confidence']=='user_corrected' else '대피도 기반 추정, 현장 미검증'
-            self.item_names[symbol]=point['name']+' · '+note
+            note='사용자 현장 좌표 반영, 측량값 아님' if any(point['confidence']=='user_corrected' for point in points) else '대피도 기반 추정, 현장 미검증'
+            self.item_names[symbol]=name+' · '+note
             if not self.labels.get():
                 continue
-            label=c.create_text(x+16,y,text=point['name'],anchor='w',font=('맑은 고딕',9,'bold'),fill='#9a3412',tags=('building_entrance_label',))
+            label=c.create_text(x+16,y,text=name,anchor='w',font=('맑은 고딕',9,'bold'),fill='#9a3412',tags=('building_entrance_label',))
             box=c.bbox(label)
             background=c.create_rectangle(box[0]-3,box[1]-2,box[2]+3,box[3]+2,fill='white',outline='#fdba74')
             c.tag_raise(label)
-            for item in (symbol,label,background):self.item_names[item]=point['name']+' · '+note
+            for item in (symbol,label,background):self.item_names[item]=name+' · '+note
         c.create_text(25,25,text='N ↑',font=('Arial',14,'bold'),anchor='nw')
 
     def zoom(self,event):
