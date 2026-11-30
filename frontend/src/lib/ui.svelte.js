@@ -78,7 +78,9 @@ export async function showRoute(buildingId, fetchRoute, source = null) {
       buildingId,
       coords: (r.geometry?.coordinates ?? []).map(([lng, lat]) => [lat, lng]),
       distanceM: r.distanceM,
-      durationSec: r.estimatedDurationSec
+      durationSec: r.estimatedDurationSec,
+      // 도착 지점 이름 (예: '창공관 중앙 현관'). 건물 이름과 같으면 따로 보여 주지 않는다
+      toLabel: r.destination?.label ?? null
     };
   } catch (err) {
     if (token !== routeToken) return;

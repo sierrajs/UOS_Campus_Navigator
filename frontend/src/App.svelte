@@ -2,7 +2,8 @@
   import { onMount, untrack } from 'svelte';
   import { CONFIG } from './lib/config.js';
   import { CAMPUS } from './lib/campus-data.js';
-  import { api } from './lib/api.js';
+  import { api, closedEdgesOf } from './lib/api.js';
+  import { nodePosition } from './lib/route-mock.js';
   import { ui, selectBuilding, clearSelection, openScreen, goHome, showOnMap, showRoute } from './lib/ui.svelte.js';
 
   import TopBar from './components/TopBar.svelte';
@@ -17,10 +18,20 @@
   let kiosk = $state(null);
   let notices = $state([]);
 
+  // 공지의 통제 구간 (지도에 빨간 선으로 표시). 서버는 같은 구간을 길안내에서 뺀다.
+  const closedEdgeIds = $derived(closedEdgesOf(notices));
+
+  // 키오스크 응답에 location이 없으면 출발 지점(nodeId)의 좌표로 현위치 핀을 찍는다
+  function withLocation(k) {
+    if (!k || k.location) return k;
+    const p = nodePosition(k.nodeId);
+    return p ? { ...k, location: { latitude: p[1], longitude: p[0] } } : k;
+  }
+
   // 부팅: 키오스크 위치와 공지를 받는다. 하나가 실패해도 나머지는 표시.
   onMount(async () => {
     const [k, n] = await Promise.allSettled([api.kiosk(CONFIG.kioskId), api.notices()]);
-    if (k.status === 'fulfilled') kiosk = k.value;
+    if (k.status === 'fulfilled') kiosk = withLocation(k.value);
     if (n.status === 'fulfilled') notices = n.value.items ?? [];
   });
 
@@ -64,7 +75,7 @@
   <TopBar {notices} onopen={() => openScreen('notices')} />
 
   <main class="map-wrap" aria-label="캠퍼스 안내도">
-    <CampusMap bind:this={mapRef} {kiosk} />
+    <CampusMap bind:this={mapRef} {kiosk} {closedEdgeIds} />
 
     {#if ui.toast}
       <div class="toast" role="status">{ui.toast}</div>
