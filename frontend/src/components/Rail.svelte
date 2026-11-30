@@ -4,7 +4,7 @@
   import { DIRECTORY, BUILDING_BY_ID } from '../lib/buildings.js';
   import { ui } from '../lib/ui.svelte.js';
 
-  /** @type {{ noticeCount: number, active: 'building' | 'course' | null, route: { buildingId: string, distanceM: number, durationSec: number } | null, onclose: () => void, ongo: (id: string) => void, onbuilding: () => void, oncourse: () => void, onnotices: () => void, onpick: (id: string) => void }} */
+  /** @type {{ noticeCount: number, active: 'building' | 'course' | null, route: { buildingId: string, distanceM: number, durationSec: number, toLabel?: string | null } | null, onclose: () => void, ongo: (id: string) => void, onbuilding: () => void, oncourse: () => void, onnotices: () => void, onpick: (id: string) => void }} */
   let { noticeCount = 0, active = null, route = null, onclose, ongo, onbuilding, oncourse, onnotices, onpick } = $props();
 
   const sel = $derived(ui.selectedId ? BUILDING_BY_ID.get(ui.selectedId) : null);
@@ -50,6 +50,9 @@
           <b>{sel.short}</b>
           {#if routed}
             <span>현위치에서 걸어서 <em>약 {Math.max(1, Math.round(route.durationSec / 60))}분</em> · {Math.round(route.distanceM)}m</span>
+            {#if route.toLabel && route.toLabel !== sel.short && route.toLabel !== sel.name}
+              <span class="door">{route.toLabel} 쪽으로 안내</span>
+            {/if}
           {:else if loading}
             <span>길을 찾고 있어요…</span>
           {:else}
@@ -137,6 +140,7 @@
   .p-txt .cat.fac { color: var(--fac-mark); }
   .p-txt b { font-size: 1.15em; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .p-txt > span:last-child { font-size: .86em; color: var(--ink-3); }
+  .p-txt > span.door { font-size: .84em; font-weight: 600; color: var(--ink-2); }
   .p-txt em { font-style: normal; font-weight: 800; color: var(--navy); }
   .p-close {
     margin-left: auto; align-self: flex-start; width: 2.2em; height: 2.2em; flex-shrink: 0; cursor: pointer;

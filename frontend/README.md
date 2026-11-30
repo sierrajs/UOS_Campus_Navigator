@@ -6,45 +6,37 @@
 - **건물로 찾기** — 이름·옛 이름·번호·첫소리로 찾기, 첫 글자 칩, 자주 찾는 곳, 위치 미리 보기
 - **강의로 찾기** — 강의 고르기(추천·검색 결과·정렬) → 분반 고르기(지금 진행 중/오늘 순서, 요일 칩, 수업 장소별 길안내)
 - **공지사항** — 목록과 내용, 글자 크게, 소리로 듣기, 관련 건물 지도에서 보기
-API 계약은 저장소의 [OpenAPI 명세](../aaa/uos-campus-navigator.openapi.v1.yaml)를 참고합니다.
+기준 문서: `docs/frontend-README.md`, `docs/frontend-accessibility.md`, `api/uos-campus-navigator.openapi.yaml`
 
-## 개발 실행
+## 실행
 
-Node.js와 npm을 설치한 뒤 저장소 루트에서 실행합니다.
+Node.js 18 이상이 필요합니다.
 
-```powershell
-cd frontend
-npm ci
-npm run dev
+```bash
+cd frontend-svelte
+npm install          # 처음 한 번
+npm run dev          # 개발 서버 → 터미널에 뜨는 주소를 브라우저로 열기
 ```
 
-백엔드는 저장소 루트에서 별도로 실행합니다. 같은 PC의 기본 백엔드 주소는
-`http://127.0.0.1:8000`입니다. 실행 방법은 [백엔드 문서](../docs/README.md#flask-백엔드)를 참고합니다.
+키오스크(라즈베리파이)에 올릴 때:
 
-다른 PC의 백엔드를 사용하려면 프론트엔드 폴더에서 `.env.example`을 `.env`로 복사하고
-`BACKEND_PROXY_TARGET`을 백엔드 PC의 접속 가능한 주소와 포트로 변경합니다.
-개발 서버와 미리보기 서버는 브라우저의 `/v1` 요청을 이 주소로 전달합니다.
-
-## 빌드와 배포
-
-```powershell
-npm run build
-npm run preview
+```bash
+npm run build        # dist/ 폴더가 만들어짐
+npm run preview      # dist/를 띄워서 확인
 ```
 
-`dist/`는 글꼴과 지도 라이브러리를 포함한 정적 빌드입니다. 웹 서버에서 제공하고,
-같은 출처로 API를 서비스할 때는 웹 서버의 `/v1`을 백엔드로 연결합니다.
-브라우저에서 다른 출처의 백엔드를 직접 호출한다면, 빌드 전에 `VITE_API_BASE`를
-`http://<백엔드 주소>:8000/v1` 형태로 설정하고 백엔드의
-[허용 출처 설정](../docs/README.md#프론트엔드-cors-설정)에 프론트엔드 주소를 등록합니다.
+`dist/`는 글꼴과 지도 라이브러리까지 모두 들어 있어서 **인터넷 없이** 동작합니다.
+`dist/`는 웹 서버로 띄워야 합니다. 파일을 더블클릭해서 여는 방식(`file://`)으로는 열리지 않습니다.
+예: `python3 -m http.server -d dist 8080`, 또는 목업 서버의 정적 파일 기능 사용.
 
-## 목업 모드
+## 목업 서버와 같이 쓰기
 
-`src/lib/config.js`에서 `useMock: true`로 설정하면 화면 안의 예시 데이터를 사용합니다.
+`src/lib/config.js`에서 `useMock: true`면 화면 안의 예시 데이터를 씁니다(서버 불필요).
+`false`로 바꾸면 명세의 `/v1/...` 경로로 요청합니다. 개발 중에는 `vite.config.js`가 `/v1` 요청을 목업 서버로 넘겨 줍니다.
 
-## 강의 검색과 분반 조회
-
-강의 검색은 캐시를 기본으로 사용합니다. `실시간`을 선택하고 검색을 누르면 학교 WISE API로 조회합니다. 분반 화면은 강의를 고를 때의 조회 방식을 이어받으며, 화면에서 방식을 바꾸면 현재 강의의 분반을 다시 조회합니다. [백엔드 캐시 설정](../docs/README.md#wise-검색-방식과-캐시-갱신)
+```bash
+python3 tools/mock_server.py api/uos-campus-navigator.openapi.yaml 8000
+```
 
 ## 폴더 구조
 
@@ -54,7 +46,7 @@ src/
   app.css               색·글꼴 토큰, Leaflet이 만드는 지도 요소 스타일
   App.svelte            화면 배치, 부팅 시 API 호출, 미사용 시 자동 초기화
   components/
-    TopBar.svelte       로고, 제목, 공지 한 줄, 시계
+    TopBar.svelte       로고 자리 · 제목 · 공지 한 줄 · 시계
     CampusMap.svelte    Leaflet 안내도, 범례, 지도 조작 버튼
     PlaceCard.svelte    건물을 눌렀을 때 뜨는 카드
     Rail.svelte         찾기 버튼 세 개 + 건물 목록
@@ -81,14 +73,17 @@ src/
     schedule.js         지금 시각, 교시 → 시각, 분반의 '오늘' 상태
     minimap.js          작은 지도용 좌표 변환
     mock-courses.js     목업 강의·분반 데이터
-    campus-data.js      공통 바탕 지도와 보행 그래프 로드
-    campus-base.json    건물 외곽선과 안내용 캠퍼스 경계
+    campus-data.js      건물 외곽선과 보행로 데이터 (mapVersion 2026-10-16.1)
 ```
 
-## 학교 로고
+## 학교 로고 넣기
 
-상단의 학교 로고는 `public/logo.svg`에 있습니다. 다른 파일명을 사용하려면
-`src/components/TopBar.svelte`의 로고 이미지 경로도 함께 변경합니다.
+1. 공식 로고 파일을 `public/uos-logo.png`(또는 `.svg`)로 넣습니다.
+2. `src/components/TopBar.svelte`의 `logo-slot` div를 아래로 바꿉니다.
+   ```html
+   <img class="logo" src="./uos-logo.png" alt="서울시립대학교">
+   ```
+   그리고 같은 파일 `<style>`에 `.logo { height: 3.6em; width: auto; display: block; }`를 추가합니다.
 
 ## 화면 크기
 
@@ -107,9 +102,8 @@ src/
 - **소리로 듣기**: 브라우저 음성 합성을 씁니다. 기기에 한국어 음성이 없으면 버튼이 '소리 지원 안 됨'으로 꺼집니다.
   라즈베리파이 Chromium에는 한국어 음성이 기본으로 없을 수 있어 설치 확인이 필요합니다.
 
-## 지도와 길찾기
+## 아직 안 된 것
 
-서버 모드에서는 키오스크 설정과 지도 버전을 API에서 조회하고, 경로 요청의
-`includeGeometry=true` 응답에 포함된 선을 지도에 그립니다.
-기본 지도는 `campus-base.json`의 건물·경계 도형과 저장소의 [공통 보행 그래프](../aaa/map_graph.json)를 읽습니다.
-Tkinter와 Leaflet 미리보기도 같은 데이터를 사용합니다. 프론트엔드 빌드는 저장소 전체를 받은 상태에서 실행합니다.
+- **경로 그리기(길안내 화면)**: [여기로 길안내]·[○○으로 길안내]를 누르면 지금은 홈 지도에 도착 건물을 노랗게 표시하고
+  "경로 안내 화면은 다음 단계에서 연결합니다" 안내를 띄웁니다. `App.svelte`의 `toRoute`에서 길안내 화면을 열면 됩니다.
+- 키오스크 위치(38번 포인트)와 예시 공지 4건, 강의·분반 데이터는 목업 값입니다.

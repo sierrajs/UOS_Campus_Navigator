@@ -123,6 +123,13 @@
         <div class="rule"></div>
         {#each paragraphs(current.body) as p}<p>{p}</p>{/each}
 
+        {#if current.closedEdgeIds?.length}
+          <div class="closure">
+            <span class="cl-mark" aria-hidden="true"></span>
+            <span>이 공지로 <b>통행이 막힌 길 {current.closedEdgeIds.length}곳</b>은 지도에 빨간 선으로 표시되고, 길안내는 그 길을 피해 돌아가요.</span>
+          </div>
+        {/if}
+
         {#if related.length}
           <div class="related">
             <span class="rl">관련 건물</span>
@@ -156,6 +163,13 @@
 </div>
 
 <style>
+  .closure {
+    display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 16px 20px;
+    background: #fdecec; border: 1px solid #f3c4c6; border-radius: var(--r); color: #7a1d22; font-size: .95em; line-height: 1.5;
+  }
+  .closure b { font-weight: 800; }
+  .cl-mark { position: relative; width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; background: var(--here); box-shadow: 0 0 0 2px #fff; }
+  .cl-mark::after { content: ""; position: absolute; left: 6px; right: 6px; top: 11.5px; height: 3px; border-radius: 1px; background: #fff; }
   .page {
     width: 1920px; height: 1080px; padding: 24px; display: grid; gap: 16px;
     grid-template-columns: 1096px 760px; grid-template-rows: 1032px;

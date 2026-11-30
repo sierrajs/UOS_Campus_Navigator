@@ -18,7 +18,7 @@ const oldName = (name) => {
   return m ? m[1].trim() : null;
 };
 
-/** 캠퍼스 지도에서 번호가 있는 건물 */
+/** 번호가 있는 건물 (WISE 건물 번호와 연결된 것) */
 export const BUILDINGS = CAMPUS.buildings
   .filter(([id]) => id)
   .map(([id, name, ring]) => ({ id, name, short: shortName(name), oldName: oldName(name), cat: catOf(id), ring }));

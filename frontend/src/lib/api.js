@@ -8,6 +8,45 @@ import { matchRange, chosung } from './hangul.js';
 import { sectionStatus } from './schedule.js';
 import { mockRoute } from './route-mock.js';
 
+// 예시 공지 (목업). 실제 공지는 GET /notices?kioskId= 로 받는다. startsAt 최신순.
+// closedEdgeIds: 게시 중 양방향 통행을 막는 보행 그래프 구간 (명세 Notice.closedEdgeIds).
+// 지도에 빨간 선으로 표시되고, 길안내는 이 구간을 피해 돌아간다.
+const MOCK_NOTICES = [
+  {
+    id: 'n-20261125-01', title: '본관 앞 보행로 보수 공사',
+    body: '보도블록 교체 공사로 본관 앞 광장에서 남쪽으로 내려가는 보행로를 12월 12일(금)까지 지날 수 없습니다.\n길안내는 공사 구간을 피해 돌아가는 길로 안내합니다.',
+    startsAt: '2026-11-25T09:00:00+09:00', endsAt: '2026-12-12T18:00:00+09:00',
+    relatedBuildingIds: ['7'], kioskIds: [], closedEdgeIds: ['E054'], updatedAt: '2026-11-25T08:30:00+09:00'
+  },
+  {
+    id: 'n-20261110-01', title: '정보기술관 1층 정면 출입구 공사',
+    body: '11월 10일(월)부터 21일(금)까지 정보기술관 1층 정면 출입구를 쓸 수 없습니다.\n공사 기간에는 건물 옆쪽 출입구를 이용해 주세요.',
+    startsAt: '2026-11-10T09:00:00+09:00', endsAt: '2026-11-21T18:00:00+09:00',
+    relatedBuildingIds: ['19'], kioskIds: [], updatedAt: '2026-11-10T08:30:00+09:00'
+  },
+  {
+    id: 'n-20261109-01', title: '21세기관 뒤편 보행로 일부 통제',
+    body: '축제 무대 철거 작업으로 21세기관 뒤편 보행로가 12월 5일(금)까지 통제됩니다.\n다른 길로 돌아가 주세요.',
+    startsAt: '2026-11-09T09:00:00+09:00', endsAt: '2026-12-05T18:00:00+09:00',
+    relatedBuildingIds: ['15'], kioskIds: [], closedEdgeIds: ['E166', 'E169'], updatedAt: '2026-11-09T08:30:00+09:00'
+  },
+  {
+    id: 'n-20261105-01', title: '기말고사 기간 중앙도서관 24시간 개방',
+    body: '12월 8일(월)부터 19일(금)까지 중앙도서관 열람실을 24시간 운영합니다.',
+    startsAt: '2026-11-05T09:00:00+09:00', endsAt: '2026-12-19T23:59:00+09:00',
+    relatedBuildingIds: ['21'], kioskIds: [], updatedAt: '2026-11-05T08:30:00+09:00'
+  },
+  {
+    id: 'n-20261101-01', title: '캠퍼스 길안내 키오스크 이용 안내',
+    body: '건물 이름이나 강의 이름으로 캠퍼스 안의 길을 찾을 수 있어요.\n90초 동안 쓰지 않으면 처음 화면으로 돌아가요.',
+    startsAt: '2026-11-01T09:00:00+09:00', endsAt: null,
+    relatedBuildingIds: [], kioskIds: [], updatedAt: '2026-11-01T08:30:00+09:00'
+  }
+];
+
+/** 공지들의 통제 구간을 한 집합으로 (서버도 게시 중인 공지의 closedEdgeIds를 모두 합쳐 경로에서 뺀다) */
+export const closedEdgesOf = (notices) => new Set((notices ?? []).flatMap((n) => n.closedEdgeIds ?? []));
+
 const ref = (b) => ({ id: b.id, name: b.short, routable: true });
 const compact = (s) => s.replace(/\s+/g, '');
 
@@ -20,35 +59,7 @@ const MockApi = {
     return { currentTerm: { year: '2026', term: '20' }, mapVersion: CAMPUS.mapVersion };
   },
   async notices() {
-    // 예시 공지 (목업). 실제 공지는 GET /notices?kioskId= 로 받는다. startsAt 최신순.
-    return {
-      items: [
-        {
-          id: 'n-20261110-01', title: '정보기술관 1층 정면 출입구 공사',
-          body: '11월 10일(월)부터 21일(금)까지 정보기술관 1층 정면 출입구를 쓸 수 없습니다.\n공사 기간에는 건물 옆쪽 출입구를 이용해 주세요.',
-          startsAt: '2026-11-10T09:00:00+09:00', endsAt: '2026-11-21T18:00:00+09:00',
-          relatedBuildingIds: ['19'], kioskIds: [], updatedAt: '2026-11-10T08:30:00+09:00'
-        },
-        {
-          id: 'n-20261109-01', title: '대운동장 주변 보행로 일부 통제',
-          body: '축제 무대 철거 작업으로 21세기관 뒤편 보행로가 11월 14일(금)까지 통제됩니다.\n다른 길로 돌아가 주세요.',
-          startsAt: '2026-11-09T09:00:00+09:00', endsAt: '2026-11-14T18:00:00+09:00',
-          relatedBuildingIds: ['15'], kioskIds: [], updatedAt: '2026-11-09T08:30:00+09:00'
-        },
-        {
-          id: 'n-20261105-01', title: '기말고사 기간 중앙도서관 24시간 개방',
-          body: '12월 8일(월)부터 19일(금)까지 중앙도서관 열람실을 24시간 운영합니다.',
-          startsAt: '2026-11-05T09:00:00+09:00', endsAt: '2026-12-19T23:59:00+09:00',
-          relatedBuildingIds: ['21'], kioskIds: [], updatedAt: '2026-11-05T08:30:00+09:00'
-        },
-        {
-          id: 'n-20261101-01', title: '캠퍼스 길안내 키오스크 이용 안내',
-          body: '건물 이름이나 강의 이름으로 캠퍼스 안의 길을 찾을 수 있어요.\n90초 동안 쓰지 않으면 처음 화면으로 돌아가요.',
-          startsAt: '2026-11-01T09:00:00+09:00', endsAt: null,
-          relatedBuildingIds: [], kioskIds: [], updatedAt: '2026-11-01T08:30:00+09:00'
-        }
-      ]
-    };
+    return { items: MOCK_NOTICES };
   },
   async health() {
     return { status: 'mock' };
@@ -112,14 +123,14 @@ const MockApi = {
     };
   },
 
-  /** POST /routes — 키오스크 → 건물. 목업은 키오스크 nodeId에서 로컬 그래프로 계산 */
+  /** POST /routes — 키오스크 → 건물. 목업은 키오스크 nodeId에서 로컬 그래프로 계산 (공지의 통제 구간 제외) */
   async route(kiosk, buildingId) {
-    return mockRoute(kiosk?.nodeId ?? 38, buildingId);
+    return mockRoute(kiosk?.nodeId ?? 38, buildingId, closedEdgesOf(MOCK_NOTICES));
   }
 };
 
-async function request(path, body, options) {
-  const init = { ...options, headers: { Accept: 'application/json' } };
+async function request(path, body) {
+  const init = { headers: { Accept: 'application/json' } };
   if (body !== undefined) {
     init.method = 'POST';
     init.headers['Content-Type'] = 'application/json';
@@ -138,7 +149,19 @@ async function request(path, body, options) {
   }
   return res.json();
 }
-const get = (path, options) => request(path, undefined, options);
+const get = (path) => request(path);
+
+// 강의 검색·분반 조회: 백엔드에 저장된 데이터(source=cache)를 먼저 쓴다.
+// 저장 캐시가 아직 없을 때만(503 CACHE_UNAVAILABLE) 학교 API에서 새로 받아(source=live) 한 번 더 묻는다.
+// 결과가 0건인 것은 오류가 아니므로 그대로 돌려준다.
+async function cacheFirst(path) {
+  try {
+    return await get(`${path}&source=cache`);
+  } catch (err) {
+    if (err.code !== 'CACHE_UNAVAILABLE') throw err;
+    return get(`${path}&source=live`);
+  }
+}
 
 // 경로 요청에 보낼 지도 버전. 409(MAP_VERSION_MISMATCH)를 받으면 서버가 알려 준 버전으로 바꿔 한 번 더 요청한다.
 // includeGeometry=true 로 선 좌표를 함께 받으므로 그래프를 따로 캐시하지 않아도 된다.
@@ -169,10 +192,8 @@ const ServerApi = {
   notices: () => get('/notices?kioskId=' + q(CONFIG.kioskId)),
   health: () => get('/health'),
   searchBuildings: (text) => get(`/search?type=building&limit=24&q=${q(text.trim())}`),
-  searchCourses: (text, source = 'cache', signal) =>
-    get(`/search?type=course&limit=20&q=${q(text.trim())}&source=${q(source)}`, { signal, cache: 'no-store' }),
-  courseSections: (name, source = 'cache', signal) =>
-    get(`/courses/sections?name=${q(name)}&source=${q(source)}`, { signal, cache: 'no-store' }),
+  searchCourses: (text) => cacheFirst(`/search?type=course&limit=20&q=${q(text.trim())}`),
+  courseSections: (name) => cacheFirst(`/courses/sections?name=${q(name)}`),
   route: (kiosk, buildingId) => postRoute(kiosk, buildingId)
 };
 

@@ -4,17 +4,25 @@
   import { onMount } from 'svelte';
   import L from 'leaflet';
   import { CAMPUS } from '../lib/campus-data.js';
+  import { CAMPUS_OUTLINE } from '../lib/campus-outline.js';
   import { labelPoint } from '../lib/label-point.js';
   import { BUILDINGS } from '../lib/buildings.js';
   import { ui, selectBuilding } from '../lib/ui.svelte.js';
 
-  /** @type {{ kiosk: {location:{latitude:number,longitude:number}} | null }} */
-  let { kiosk = null } = $props();
+  /**
+   * closedEdgeIds: 공지로 통제 중인 보행 구간 (지도에 빨간 선으로 표시)
+   * @type {{ kiosk: {location:{latitude:number,longitude:number}} | null, closedEdgeIds?: Set<string> }}
+   */
+  let { kiosk = null, closedEdgeIds = new Set() } = $props();
+
+  const EDGE_BY_ID = new Map(CAMPUS.edges.map((e) => [e[0], e]));
+  // 이름이 붙은 보행 지점 (건물 출입구 등): [nodeId, 경도, 위도, 이름]
+  const PLACES = CAMPUS.nodes.filter((n) => n[3]);
 
   const ll = ([lng, lat]) => [lat, lng]; // GeoJSON [경도, 위도] → Leaflet [위도, 경도]
   const [W, S, E, N] = CAMPUS.bbox;
   const campusBounds = L.latLngBounds([S, W], [N, E]);
-  const outlineLL = CAMPUS.outline.map(ll);
+  const outlineLL = CAMPUS_OUTLINE.map(ll);
   const outlineBounds = L.latLngBounds(outlineLL);
 
   // 고리 넓이 (정렬용 상대값)
@@ -26,6 +34,7 @@
   let el;
   let map = $state.raw(null);
   let zoomFar = $state(false);
+  let zoomNear = $state(false); // 많이 확대하면 출입구 이름까지
   const polys = new Map(); // 건물 번호 → Leaflet 폴리곤
   const labels = [];       // { id, tip, rank } — rank가 작을수록 먼저 자리를 차지
 
@@ -33,7 +42,7 @@
     map?.fitBounds(outlineBounds, { paddingTopLeft: [24, 24], paddingBottomRight: [80, 24], animate });
   }
   export function flyToHere() {
-    if (map && kiosk) map.flyTo([kiosk.location.latitude, kiosk.location.longitude], 18.25, { duration: 0.6 });
+    if (map && kiosk?.location) map.flyTo([kiosk.location.latitude, kiosk.location.longitude], 18.25, { duration: 0.6 });
   }
   export function flyToBuilding(id) {
     const p = polys.get(id);
@@ -83,9 +92,18 @@
       labels.push({ id: b.id, tip: t, rank: (b.cat.cls === 'fac' ? 1e6 : 2e6) - areaOf(b.ring) * 1e9 });
     }
 
+    // 이름 붙은 보행 지점(출입구): 작은 점 + 이름. 많이 확대했을 때만 보이고, 건물 이름표보다 뒤로 밀린다
+    for (const [id, lng, lat, name] of PLACES) {
+      L.circleMarker([lat, lng], { className: 'door', radius: 3.5, weight: 1.5, interactive: false }).addTo(m);
+      const t = L.tooltip({ permanent: true, direction: 'right', offset: [6, 0], className: 'lbl place-lbl', interactive: false })
+        .setLatLng([lat, lng]).setContent(`<span class="pt">${name}</span>`).addTo(m);
+      labels.push({ id: null, tip: t, rank: 4e6 + id });
+    }
+
     const onZoom = () => {
       const z = m.getZoom();
       zoomFar = z < 17.75; // 전체 보기에서는 번호만, 확대하면 이름까지
+      zoomNear = z >= 18.75;
       walk.setStyle({ weight: Math.max(2, Math.min(6, (z - 15.5) * 1.8)) });
       requestAnimationFrame(declutter);
     };
@@ -114,6 +132,7 @@
       // 이름이 보이고 숨는 데 따라 폭이 바뀌므로, 가운데 정렬 위치를 지금 폭으로 다시 잡는다
       l.tip.update();
       const r = el.getBoundingClientRect();
+      if (!r.width) continue; // 지금 확대 단계에서 숨겨진 이름표 (출입구 이름 등)
       const hit = kept.some((k) => r.left < k.right + 3 && r.right > k.left - 3 && r.top < k.bottom + 2 && r.bottom > k.top - 2);
       if (hit) el.classList.add('lbl-hide');
       else kept.push(r);
@@ -122,7 +141,7 @@
 
   // 현위치 핀
   $effect(() => {
-    if (!map || !kiosk) return;
+    if (!map || !kiosk?.location) return;
     const icon = L.divIcon({
       className: '',
       iconSize: [0, 0],
@@ -136,6 +155,47 @@
     }).addTo(map);
     return () => marker.remove();
   });
+
+  // 통제 구간: 흰 테두리 + 빨간 선, 가운데에 통행 금지 표시. 길안내와 상관없이 기본 화면에서 늘 보인다.
+  $effect(() => {
+    if (!map || !closedEdgeIds.size) return;
+    const opts = { lineCap: 'round', lineJoin: 'round', interactive: false };
+    const parts = [];
+    for (const id of closedEdgeIds) {
+      const e = EDGE_BY_ID.get(id);
+      if (!e) continue; // 다른 지도 버전의 구간 번호면 그리지 않는다
+      const line = e[3].map(ll);
+      parts.push(
+        L.polyline(line, { ...opts, className: 'closed-casing', weight: 10 }),
+        L.polyline(line, { ...opts, className: 'closed-line', weight: 5 }),
+        L.marker(midpoint(line), {
+          icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<span class="no-entry" aria-hidden="true"></span>' }),
+          keyboard: false, interactive: false
+        })
+      );
+    }
+    const layer = L.layerGroup(parts).addTo(map);
+    return () => layer.remove();
+  });
+
+  // 선의 길이 기준 가운데 점
+  function midpoint(line) {
+    const seg = [];
+    let total = 0;
+    for (let i = 1; i < line.length; i++) {
+      const d = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+      seg.push(d); total += d;
+    }
+    let half = total / 2;
+    for (let i = 1; i < line.length; i++) {
+      if (half <= seg[i - 1]) {
+        const t = seg[i - 1] ? half / seg[i - 1] : 0;
+        return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t];
+      }
+      half -= seg[i - 1];
+    }
+    return line[line.length - 1];
+  }
 
   // 길안내 경로: 흰 테두리 + 파란 선, 출발·도착 점. 경로 전체가 보이게 지도를 맞춘다.
   $effect(() => {
@@ -165,7 +225,7 @@
   });
 </script>
 
-<div class="map" class:zoom-far={zoomFar} bind:this={el} role="application" aria-label="캠퍼스 안내도. 건물을 누르면 정보가 나옵니다."></div>
+<div class="map" class:zoom-far={zoomFar} class:zoom-near={zoomNear} bind:this={el} role="application" aria-label="캠퍼스 안내도. 건물을 누르면 정보가 나옵니다."></div>
 
 <div class="map-title">
   <div class="legend" aria-label="범례">
@@ -174,6 +234,7 @@
     <div><i class="sw aca"></i>강의·연구동</div>
     <div><i class="sw etc"></i>기타 건물</div>
     <div><i class="sw edge"></i>캠퍼스 경계</div>
+    {#if closedEdgeIds.size}<div><i class="sw closed"></i>통행 제한 구간</div>{/if}
   </div>
 </div>
 
@@ -194,6 +255,18 @@
 
 <style>
   .map { position: absolute; inset: 0; }
+  .map :global(.closed-casing) { stroke: #fff; fill: none; }
+  .map :global(.closed-line) { stroke: var(--here); fill: none; }
+  .map :global(.no-entry) {
+    position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--here); box-shadow: 0 0 0 2px #fff;
+  }
+  .map :global(.no-entry)::after {
+    content: ""; position: absolute; left: 4px; right: 4px; top: 7.5px; height: 3px; border-radius: 1px; background: #fff;
+  }
+  .map :global(.door) { stroke: #fff; fill: #5b6473; fill-opacity: 1; }
+  .map:not(.zoom-near) :global(.door) { display: none; }
+  .map:not(.zoom-near) :global(.place-lbl) { display: none; }
   .map :global(.route-casing) { stroke: #fff; fill: none; }
   .map :global(.route-line) { stroke: var(--route, #2563eb); fill: none; }
   .map :global(.route-end) { stroke: #fff; fill: var(--route, #2563eb); fill-opacity: 1; }
@@ -210,6 +283,7 @@
   .sw.aca { background: var(--mb-aca); border: 1px solid var(--mb-aca-line); }
   .sw.fac { background: var(--mb-fac); border: 1px solid var(--mb-fac-line); }
   .sw.etc { background: var(--mb-etc); border: 1px solid var(--mb-etc-line); }
+  .sw.closed { height: 5px; background: var(--here); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px var(--line-2); border-radius: 3px; }
   .sw.edge { height: 0; border-top: 2px dashed var(--map-edge); border-radius: 0; }
   .sw.here { width: 14px; height: 14px; border-radius: 50%; background: var(--here); margin: 0 3px; }
 

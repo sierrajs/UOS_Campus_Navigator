@@ -1,6 +1,6 @@
 export const CONFIG = {
   kioskId: 'kiosk-01',
-  apiBase: (import.meta.env.VITE_API_BASE?.trim() || '/v1').replace(/\/+$/, ''),
+  apiBase: '/v1',          // 개발: vite.config.js의 proxy가 백엔드로 넘김. 배포: 백엔드 전체 주소 + /v1
   useMock: false,           // true: lib/api.js의 MockApi 사용, false: 명세대로 서버 호출
   idleResetMs: 90 * 1000,  // 이 시간 동안 입력이 없으면 홈 화면으로 되돌림
   tickerMs: 6000,          // 상단 공지가 바뀌는 간격
