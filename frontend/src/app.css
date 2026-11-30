@@ -97,6 +97,10 @@ button { font: inherit; color: inherit; }
   font-size: 13px; font-weight: 700; color: #2b2f38; letter-spacing: -0.03em; line-height: 1.2;
   text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff;
 }
+.lbl .pt {
+  font-size: 11px; font-weight: 600; color: #4a5160; letter-spacing: -0.03em; white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff;
+}
 .lbl .t.etc { font-size: 11.5px; font-weight: 600; color: #6b665c; }
 .lbl-sel .t { font-size: 14px; }
 .zoom-far .lbl .t { display: none; }           /* 번호 없는 건물은 이름표 자체가 사라진다 */
