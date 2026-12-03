@@ -1109,6 +1109,16 @@
       "id": "kiosk-01",
       "name": "키오스크 01",
       "nodeId": 38
+    },
+    {
+      "id": "kiosk-02",
+      "name": "키오스크 02",
+      "nodeId": 111
+    },
+    {
+      "id": "kiosk-03",
+      "name": "키오스크 03",
+      "nodeId": 173
     }
   ],
   "notices": [

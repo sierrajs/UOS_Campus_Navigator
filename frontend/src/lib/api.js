@@ -6,7 +6,7 @@ import { BUILDINGS } from './buildings.js';
 import { MOCK_COURSES } from './mock-courses.js';
 import { matchRange, chosung } from './hangul.js';
 import { sectionStatus } from './schedule.js';
-import { mockRoute } from './route-mock.js';
+import { mockRoute, nodePosition } from './route-mock.js';
 
 // 예시 공지 (목업). 실제 공지는 GET /notices?kioskId= 로 받는다. startsAt 최신순.
 // closedEdgeIds: 게시 중 양방향 통행을 막는 보행 그래프 구간 (명세 Notice.closedEdgeIds).
@@ -49,11 +49,13 @@ export const closedEdgesOf = (notices) => new Set((notices ?? []).flatMap((n) =>
 
 const ref = (b) => ({ id: b.id, name: b.short, routable: true });
 const compact = (s) => s.replace(/\s+/g, '');
+const MOCK_KIOSK_NODES = { 'kiosk-01': 38, 'kiosk-02': 111, 'kiosk-03': 173 };
 
 const MockApi = {
   async kiosk(id) {
-    // 임시: 키오스크 실제 설치 위치(출발 nodeId)는 아직 미정. README 예시의 38번 포인트를 사용.
-    return { id, name: '본관 앞 광장', nodeId: 38, location: { latitude: 37.5844653, longitude: 127.0573282 } };
+    const nodeId = MOCK_KIOSK_NODES[id];
+    const [longitude, latitude] = nodePosition(nodeId);
+    return { id, name: `키오스크 ${id.slice(-2)}`, nodeId, location: { latitude, longitude } };
   },
   async meta() {
     return { currentTerm: { year: '2026', term: '20' }, mapVersion: CAMPUS.mapVersion };
@@ -125,7 +127,7 @@ const MockApi = {
 
   /** POST /routes — 키오스크 → 건물. 목업은 키오스크 nodeId에서 로컬 그래프로 계산 (공지의 통제 구간 제외) */
   async route(kiosk, buildingId) {
-    return mockRoute(kiosk?.nodeId ?? 38, buildingId, closedEdgesOf(MOCK_NOTICES));
+    return mockRoute(kiosk?.nodeId ?? MOCK_KIOSK_NODES[CONFIG.kioskId], buildingId, closedEdgesOf(MOCK_NOTICES));
   }
 };
 

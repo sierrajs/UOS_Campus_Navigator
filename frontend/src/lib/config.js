@@ -1,5 +1,8 @@
+const requestedKioskId = new URLSearchParams(globalThis.location?.search).get('kioskId');
+const demoKioskIds = ['kiosk-01', 'kiosk-02', 'kiosk-03'];
+
 export const CONFIG = {
-  kioskId: 'kiosk-01',
+  kioskId: demoKioskIds.includes(requestedKioskId) ? requestedKioskId : 'kiosk-01',
   apiBase: (import.meta.env.VITE_API_BASE?.trim() || '/v1').replace(/\/+$/, ''),
   useMock: false,           // true: lib/api.js의 MockApi 사용, false: 명세대로 서버 호출
   idleResetMs: 90 * 1000,  // 이 시간 동안 입력이 없으면 홈 화면으로 되돌림
