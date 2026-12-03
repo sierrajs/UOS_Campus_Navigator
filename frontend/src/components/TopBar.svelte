@@ -20,6 +20,7 @@
   $effect(() => {
     const count = notices.length;
     idx = 0;
+    fading = false;
     if (count < 2) return;
     let swap;
     const t = setInterval(() => {

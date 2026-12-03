@@ -2,9 +2,11 @@
 
 import copy
 import json
+import logging
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 
 from project.course_catalog import CourseCatalog
 from project.uos_api import CAMPUS_BUILDINGS
@@ -12,6 +14,7 @@ from .errors import not_found
 
 
 KIOSK_ID_PATTERN = re.compile(r"[a-z0-9-]{1,40}")
+LOGGER = logging.getLogger(__name__)
 
 
 def read_json(path):
@@ -25,7 +28,10 @@ class CampusData:
         self.version = self.graph["mapVersion"]
         self.nodes = {n["id"]: n for n in self.graph["nodes"]}
         self.map = read_json(self.root / "project/data/campus_map.json")
-        self.mapping = read_json(self.root / "project/data/backend_config.json")
+        self.config_path = self.root / "project/data/backend_config.json"
+        self._notice_lock = Lock()
+        self._notice_signature = self._config_signature()
+        self.mapping = read_json(self.config_path)
         if self.mapping["mapVersion"] != self.version:
             raise ValueError("backend_config.json mapVersion must match map_graph.json")
         self.catalog_data = self.catalog = None
@@ -54,6 +60,7 @@ class CampusData:
         self.kiosks = self._load_kiosks()
         self.notices = self.mapping.get("notices", [])
         self._validate_connections()
+        self._validate_notices(self.notices)
         for bid, b in self.buildings.items():
             b["entranceCount"] = sum(e["buildingId"] == bid for e in self.entrances)
             b["routingNodeIds"] = sorted(set(b["routingNodeIds"]) | {
@@ -90,10 +97,29 @@ class CampusData:
             if e.get("connectedNodeId") is not None and e["connectedNodeId"] not in self.nodes:
                 raise ValueError("Unknown entrance node")
             datetime.fromisoformat(e["updatedAt"])
+
+    def _validate_notices(self, notices):
+        if not isinstance(notices, list):
+            raise ValueError("notices must be a list")
         edge_ids = {edge["id"] for edge in self.graph["edges"]}
-        for n in self.notices:
+        notice_ids = set()
+        for n in notices:
+            if not isinstance(n, dict) or any(
+                not isinstance(n.get(field), str) or not n[field]
+                for field in ("id", "title", "startsAt", "updatedAt")
+            ):
+                raise ValueError("Each notice needs an id, title, startsAt and updatedAt")
+            if n["id"] in notice_ids:
+                raise ValueError(f"Duplicate notice ID: {n['id']}")
+            notice_ids.add(n["id"])
+            if n.get("body") is not None and not isinstance(n["body"], str):
+                raise ValueError(f"Notice {n['id']}: body must be a string or null")
+            for field in ("kioskIds", "relatedBuildingIds"):
+                values = n.get(field, [])
+                if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+                    raise ValueError(f"Notice {n['id']}: {field} must be a list of strings")
             for field in ("startsAt", "endsAt", "updatedAt"):
-                if n.get(field) and datetime.fromisoformat(n[field]).utcoffset() is None:
+                if n.get(field) is not None and datetime.fromisoformat(n[field]).utcoffset() is None:
                     raise ValueError("Notice timestamps must include a timezone")
             closed_edges = n.get("closedEdgeIds", [])
             if not isinstance(closed_edges, list) or any(not isinstance(edge_id, str) for edge_id in closed_edges):
@@ -103,11 +129,37 @@ class CampusData:
             unknown_edges = set(closed_edges) - edge_ids
             if unknown_edges:
                 raise ValueError(f"Notice {n['id']}: unknown closed edge IDs: {', '.join(sorted(unknown_edges))}")
-            if closed_edges and (not n.get("startsAt") or (
-                    n.get("endsAt") and datetime.fromisoformat(n["endsAt"]) <= datetime.fromisoformat(n["startsAt"]))):
+            if closed_edges and n.get("endsAt") and (
+                datetime.fromisoformat(n["endsAt"]) <= datetime.fromisoformat(n["startsAt"])
+            ):
                 raise ValueError(f"Notice {n['id']}: invalid closure time window")
 
+    def _config_signature(self):
+        stat = self.config_path.stat()
+        return stat.st_ino, stat.st_mtime_ns, stat.st_size
+
+    def _reload_notices(self):
+        with self._notice_lock:
+            try:
+                signature = self._config_signature()
+                if signature == self._notice_signature:
+                    return
+                mapping = read_json(self.config_path)
+                if not isinstance(mapping, dict) or mapping.get("mapVersion") != self.version:
+                    raise ValueError("backend_config.json mapVersion must match the running graph")
+                notices = mapping.get("notices", [])
+                self._validate_notices(notices)
+            except OSError:
+                # Editors may temporarily remove or lock the file while saving.
+                return
+            except (ValueError, TypeError) as exc:
+                LOGGER.warning("Keeping the previous notices: %s", exc)
+            else:
+                self.notices = notices
+            self._notice_signature = signature
+
     def active_notices(self):
+        self._reload_notices()
         now = datetime.now(timezone.utc)
         return [
             notice for notice in self.notices
@@ -115,8 +167,10 @@ class CampusData:
             and (not notice.get("endsAt") or now < datetime.fromisoformat(notice["endsAt"]))
         ]
 
-    def closed_edge_ids(self):
-        return {edge_id for notice in self.active_notices() for edge_id in notice.get("closedEdgeIds", [])}
+    def closed_edge_ids(self, notices=None):
+        if notices is None:
+            notices = self.active_notices()
+        return {edge_id for notice in notices for edge_id in notice.get("closedEdgeIds", [])}
 
     def open_nodes(self, bid):
         b = self.buildings[bid]

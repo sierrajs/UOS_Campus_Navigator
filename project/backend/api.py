@@ -381,6 +381,8 @@ def notices():
     kid = request.args.get("kioskId")
     if kid is not None:
         kiosk_id(kid)
-    items = [n for n in data().active_notices() if not n.get("kioskIds") or kid in n["kioskIds"]]
+    campus = data()
+    active = campus.active_notices()
+    items = [n for n in active if not n.get("kioskIds") or kid in n["kioskIds"]]
     items.sort(key=lambda n: datetime.fromisoformat(n["startsAt"]), reverse=True)
-    return cached_response({"items": items})
+    return cached_response({"items": items, "closedEdgeIds": sorted(campus.closed_edge_ids(active))})

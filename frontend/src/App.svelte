@@ -4,7 +4,7 @@
   import { CAMPUS } from './lib/campus-data.js';
   import { api, closedEdgesOf } from './lib/api.js';
   import { nodePosition } from './lib/route-mock.js';
-  import { ui, selectBuilding, clearSelection, openScreen, goHome, showOnMap, showRoute } from './lib/ui.svelte.js';
+  import { ui, selectBuilding, clearSelection, openScreen, goHome, showOnMap, showRoute, refreshRoute } from './lib/ui.svelte.js';
 
   import TopBar from './components/TopBar.svelte';
   import CampusMap from './components/CampusMap.svelte';
@@ -16,10 +16,8 @@
 
   let mapRef;
   let kiosk = $state(null);
-  let notices = $state([]);
-
-  // 공지의 통제 구간 (지도에 빨간 선으로 표시). 서버는 같은 구간을 길안내에서 뺀다.
-  const closedEdgeIds = $derived(closedEdgesOf(notices));
+  let notices = $state.raw([]);
+  let closedEdgeIds = $state.raw(new Set());
 
   // 키오스크 응답에 location이 없으면 출발 지점(nodeId)의 좌표로 현위치 핀을 찍는다
   function withLocation(k) {
@@ -28,11 +26,44 @@
     return p ? { ...k, location: { latitude: p[1], longitude: p[0] } } : k;
   }
 
-  // 부팅: 키오스크 위치와 공지를 받는다. 하나가 실패해도 나머지는 표시.
-  onMount(async () => {
-    const [k, n] = await Promise.allSettled([api.kiosk(CONFIG.kioskId), api.notices()]);
-    if (k.status === 'fulfilled') kiosk = withLocation(k.value);
-    if (n.status === 'fulfilled') notices = n.value.items ?? [];
+  onMount(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer;
+    let lastItems;
+
+    api.kiosk(CONFIG.kioskId).then((result) => {
+      if (!signal.aborted) kiosk = withLocation(result);
+    }).catch(() => { /* 키오스크 위치를 사용할 수 없어도 지도와 공지를 표시한다. */ });
+
+    async function updateNotices() {
+      try {
+        const result = await api.notices(signal);
+        if (signal.aborted) return;
+        const items = result.items ?? [];
+        const serialized = JSON.stringify(items);
+        if (serialized !== lastItems) {
+          lastItems = serialized;
+          notices = items;
+        }
+
+        const nextEdges = result.closedEdgeIds ? new Set(result.closedEdgeIds) : closedEdgesOf(items);
+        if (nextEdges.size !== closedEdgeIds.size || [...nextEdges].some((id) => !closedEdgeIds.has(id))) {
+          closedEdgeIds = nextEdges;
+          void refreshRoute();
+        }
+      } catch {
+        // 일시적인 연결 오류가 나도 마지막으로 받은 공지와 통제를 표시한다.
+      } finally {
+        if (!signal.aborted) timer = setTimeout(updateNotices, CONFIG.noticePollMs);
+      }
+    }
+
+    void updateNotices();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   });
 
   // 일정 시간 입력이 없으면 홈 화면으로 되돌린다 (다음 사람을 위해 검색어·선택 정리)

@@ -1,6 +1,7 @@
 """Offline API contracts and routing behavior; never uses the real .env key."""
 
 import hashlib
+import json
 import shutil
 import unittest
 from collections import Counter
@@ -464,7 +465,9 @@ class BackendTests(unittest.TestCase):
             clock.now.return_value = start
             self.assertEqual(self.request_route().json["nodeIds"], [1, 2, 4])
             self.assertEqual(self.request_route(start=4, end=1).json["nodeIds"], [4, 2, 1])
-            self.assertEqual(self.client.get("/v1/notices").json["items"], [])
+            unfiltered = self.client.get("/v1/notices").json
+            self.assertEqual(unfiltered["items"], [])
+            self.assertEqual(unfiltered["closedEdgeIds"], ["E004"])
             targeted = self.contract(self.client.get("/v1/notices?kioskId=kiosk-01"), "/notices")
             self.assertEqual(targeted["items"][0]["closedEdgeIds"], ["E004"])
 
@@ -476,6 +479,59 @@ class BackendTests(unittest.TestCase):
 
             clock.now.return_value = end
             self.assertEqual(self.request_route().json["nodeIds"], [1, 3, 4])
+            self.assertEqual(self.client.get("/v1/notices").json["closedEdgeIds"], ["E003"])
+
+    def test_saved_notices_update_a_running_app_and_its_routes(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for relative in ("aaa/map_graph.json", "aaa/uos-campus-navigator.openapi.v1.yaml",
+                             "project/data/campus_map.json"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / relative, target)
+            path = root / "project/data/backend_config.json"
+            mapping = read_json(ROOT / "project/data/backend_config.json")
+
+            def save(notices):
+                replacement = path.with_suffix(".tmp")
+                replacement.write_text(json.dumps({**mapping, "notices": notices}), encoding="utf-8")
+                replacement.replace(path)
+
+            save([])
+            client = create_app({**self.app.config, "DATA_ROOT": root}).test_client()
+            notice_url = "/v1/notices?kioskId=kiosk-01"
+            route_request = {"mapVersion": mapping["mapVersion"],
+                             "origin": {"kind": "kiosk", "kioskId": "kiosk-01"},
+                             "destination": {"kind": "building", "buildingId": "19"}}
+
+            def route():
+                return self.contract(client.post("/v1/routes", json=route_request), "/routes", "post")
+
+            baseline = route()
+            self.assertIn("E287", [edge["id"] for edge in baseline["edges"]])
+            first = client.get(notice_url)
+            now = datetime.now(timezone.utc).isoformat()
+            notice = {"id": "maintenance", "title": "보행 구간 통제", "startsAt": now,
+                      "updatedAt": now, "closedEdgeIds": ["E287"], "kioskIds": ["kiosk-02"]}
+            save([notice])
+
+            active = client.get(notice_url, headers={"If-None-Match": first.headers["ETag"]})
+            self.assertEqual(self.contract(active, "/notices"), {"items": [], "closedEdgeIds": ["E287"]})
+            detour = route()
+            self.assertNotIn("E287", [edge["id"] for edge in detour["edges"]])
+            self.assertGreater(detour["distanceM"], baseline["distanceM"])
+
+            path.write_text('{"notices":', encoding="utf-8")
+            with self.assertLogs("project.backend.data", level="WARNING"):
+                self.assertEqual(client.get(notice_url, headers={"If-None-Match": active.headers["ETag"]}).status_code, 304)
+            self.assertEqual(route()["edges"], detour["edges"])
+
+            notice = {**notice, "title": "보행로 통행 재개", "closedEdgeIds": [], "kioskIds": []}
+            save([notice])
+            self.assertEqual(client.get(notice_url).json, {"items": [notice], "closedEdgeIds": []})
+            self.assertEqual(route()["edges"], baseline["edges"])
+            save([])
+            self.assertEqual(client.get(notice_url).json, {"items": [], "closedEdgeIds": []})
 
     def test_notice_rejects_invalid_closed_edges_on_startup(self):
         cases = [

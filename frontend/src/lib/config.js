@@ -7,6 +7,7 @@ export const CONFIG = {
   useMock: false,           // true: lib/api.js의 MockApi 사용, false: 명세대로 서버 호출
   idleResetMs: 90 * 1000,  // 이 시간 동안 입력이 없으면 홈 화면으로 되돌림
   tickerMs: 6000,          // 상단 공지가 바뀌는 간격
+  noticePollMs: 3000,      // 공지와 통제 구간을 다시 조회하는 간격
   searchDebounceMs: 250,   // 검색창 입력 후 서버에 묻기까지 기다리는 시간
   newNoticeDays: 3,        // 게시한 지 이 날짜 안이면 '새 공지'
 

@@ -32,11 +32,13 @@ export function clearSelection() {
 /** 경로와 버튼 강조를 함께 지운다 (버튼 색 = 지금 지도에 찾기 결과 경로가 있음) */
 export function clearRoute() {
   routeToken += 1; // 아직 오는 중인 경로 응답은 버린다
+  routeRequest = null;
   ui.route = null;
   ui.mapSource = null;
 }
 
 let routeToken = 0;
+let routeRequest = null;
 
 /** 홈 위에 덮는 화면 열기 */
 export function openScreen(screen, opts = {}) {
@@ -65,12 +67,19 @@ export function showOnMap(buildingId, message) {
  * fetchRoute(): 서버 Route 응답(geometry 포함)을 돌려주는 함수.
  * source: 경로를 띄운 찾기 화면 ('building' | 'course' | null) — 오른쪽 버튼 강조용
  */
-export async function showRoute(buildingId, fetchRoute, source = null) {
+export function showRoute(buildingId, fetchRoute, source = null) {
   ui.screen = 'home';
-  clearRoute();
   ui.selectedId = buildingId;
+  routeRequest = { buildingId, fetchRoute, source };
+  return refreshRoute();
+}
+
+export async function refreshRoute() {
+  if (!routeRequest) return;
+  const { buildingId, fetchRoute, source } = routeRequest;
+  const token = ++routeToken;
+  ui.route = null;
   ui.mapSource = source;
-  const token = routeToken;
   try {
     const r = await fetchRoute();
     if (token !== routeToken) return; // 그사이 처음으로 가거나 다른 건물을 골랐다

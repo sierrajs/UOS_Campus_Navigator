@@ -131,8 +131,8 @@ const MockApi = {
   }
 };
 
-async function request(path, body) {
-  const init = { headers: { Accept: 'application/json' } };
+async function request(path, body, signal) {
+  const init = { headers: { Accept: 'application/json' }, signal };
   if (body !== undefined) {
     init.method = 'POST';
     init.headers['Content-Type'] = 'application/json';
@@ -191,7 +191,7 @@ const q = encodeURIComponent;
 const ServerApi = {
   kiosk: (id) => get('/kiosks/' + q(id)),
   meta: () => get('/meta'),
-  notices: () => get('/notices?kioskId=' + q(CONFIG.kioskId)),
+  notices: (signal) => request('/notices?kioskId=' + q(CONFIG.kioskId), undefined, signal),
   health: () => get('/health'),
   searchBuildings: (text) => get(`/search?type=building&limit=24&q=${q(text.trim())}`),
   searchCourses: (text) => cacheFirst(`/search?type=course&limit=20&q=${q(text.trim())}`),

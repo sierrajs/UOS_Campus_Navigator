@@ -9,10 +9,11 @@
   /** @type {{ notices: any[], initialId?: string | null, onhome: () => void, onmap: (buildingId: string) => void }} */
   let { notices = [], initialId = null, onhome, onmap } = $props();
 
-  let index = $state(Math.max(0, notices.findIndex((n) => n.id === initialId)));
+  let selectedId = $state(null);
   let large = $state(false);
   let speaking = $state(false);
 
+  const index = $derived(Math.max(0, notices.findIndex((n) => n.id === (selectedId ?? initialId))));
   const current = $derived(notices[index] ?? null);
 
   const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -61,7 +62,7 @@
   function go(i) {
     if (i < 0 || i >= notices.length) return;
     stopSpeech();
-    index = i;
+    selectedId = notices[i].id;
   }
 
   onDestroy(stopSpeech);
