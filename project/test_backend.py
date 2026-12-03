@@ -551,6 +551,47 @@ class BackendTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     create_app(self.app.config)
 
+    def test_notice_cli_toggles_a_prepared_closure_on_a_running_app(self):
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "backend_config.json"
+            self.data.config_path = path
+            now = datetime.now(timezone.utc).isoformat()
+            unrelated = {"id": "unrelated", "title": "다른 공지", "startsAt": now, "updatedAt": now}
+            original = {**self.data.mapping, "notices": [unrelated]}
+            path.write_text(json.dumps(original), encoding="utf-8")
+            presets_path = path.with_name("notice_presets.json")
+            shutil.copyfile(ROOT / "project/data/notice_presets.json", presets_path)
+            preset_id = "demo-it-west-closure"
+            runner = self.app.test_cli_runner()
+            route_request = {"mapVersion": self.data.version,
+                             "origin": {"kind": "kiosk", "kioskId": "kiosk-01"},
+                             "destination": {"kind": "building", "buildingId": "19"}}
+
+            def route():
+                return self.contract(self.client.post("/v1/routes", json=route_request), "/routes", "post")
+
+            baseline = route()
+            for state in ("ON", "on", "off", "off"):
+                result = runner.invoke(args=["set-notice", preset_id, state])
+                self.assertEqual(result.exit_code, 0, result.output)
+                payload = self.client.get("/v1/notices").json
+                if state.lower() == "on":
+                    self.assertEqual([n["id"] for n in payload["items"]], [preset_id, "unrelated"])
+                    self.assertEqual(payload["closedEdgeIds"], ["E287"])
+                    self.assertGreater(route()["distanceM"], baseline["distanceM"])
+                else:
+                    self.assertEqual(payload, {"items": [unrelated], "closedEdgeIds": []})
+                    self.assertEqual(route()["edges"], baseline["edges"])
+
+            presets = read_json(presets_path)
+            presets[preset_id]["closedEdgeIds"] = ["unknown"]
+            presets_path.write_text(json.dumps(presets), encoding="utf-8")
+            result = runner.invoke(args=["set-notice", preset_id, "on"])
+            self.assertNotEqual(result.exit_code, 0)
+            self.assertIn("unknown closed edge IDs", result.output)
+            self.assertEqual(read_json(path), original)
+            self.assertFalse(path.with_suffix(".json.tmp").exists())
+
     def test_invalid_parameters_are_problem_details(self):
         for url in ("/v1/search?type=course", "/v1/search?type=bad&q=x", "/v1/search?type=course&q=x&limit=51",
                     "/v1/search?type=course&q=x&limit=1.5", "/v1/search?type=course&q=%20", "/v1/buildings?includeGeometry=1",

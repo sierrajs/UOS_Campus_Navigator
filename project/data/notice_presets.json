@@ -1,0 +1,9 @@
+{
+  "demo-it-west-closure": {
+    "title": "[시연] 정보기술관 서측 보행로 통제",
+    "body": "정보기술관 서측 출입구 앞 보행로를 임시 통제합니다. 지도에 표시되는 우회로를 이용해 주세요.",
+    "relatedBuildingIds": ["19"],
+    "kioskIds": [],
+    "closedEdgeIds": ["E287"]
+  }
+}

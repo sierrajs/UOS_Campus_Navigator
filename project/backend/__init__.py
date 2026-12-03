@@ -170,7 +170,9 @@ def create_app(config=None):
     from .documentation import register_documentation
     register_documentation(app)
     from .kiosk_cli import set_kiosk
+    from .notice_cli import set_notice
     from .wise_cache_cli import refresh_wise_cache
     app.cli.add_command(set_kiosk)
+    app.cli.add_command(set_notice)
     app.cli.add_command(refresh_wise_cache)
     return app

@@ -166,6 +166,19 @@ CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 
 `kioskIds`는 공지 표시 대상을 지정합니다. 통제는 모든 출발지에 적용됩니다. 건물 목적지 검색은 남은 보행 구간으로 갈 수 있는 출입구 중 최단 경로를 찾습니다. 지도를 갱신할 때 통제 대상 ID도 새 그래프와 대조하세요.
 
+#### 시연용 공지 켜기와 끄기
+
+시연 전에 [notice_presets.json](../project/data/notice_presets.json)에 공지 ID를 키로 두고 제목, 본문과 통제 구간을 준비합니다. 제공된 `demo-it-west-closure`는 정보기술관 서쪽의 220번과 221번 지점 사이인 `E287`을 통제합니다. 일반 공지는 `closedEdgeIds`를 생략하거나 빈 배열로 둡니다.
+
+백엔드를 실행 중인 호스트에서 저장소 루트의 별도 터미널을 열어 실행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app project.backend set-notice demo-it-west-closure on
+.\.venv\Scripts\python.exe -m flask --app project.backend set-notice demo-it-west-closure off
+```
+
+라즈베리파이에서는 배포된 `~/navi`에서 `.venv/bin/python`으로 같은 Flask 명령을 실행합니다. `on`은 즉시 게시 기간을 시작하고, `off`는 공지와 통제를 함께 내립니다. 준비 파일은 다음 시연에 다시 사용할 수 있습니다. `kiosk-01`에서 19번 정보기술관 길안내를 켠 상태로 실행하면 화면 갱신 주기에 맞춰 우회와 복귀를 볼 수 있습니다.
+
 ### 키오스크 설치 위치 설정
 
 `GET /v1/map/graph` 응답의 `nodes[].id`에서 설치 위치에 해당하는 보행 포인트 번호를 고릅니다.

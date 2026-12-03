@@ -77,7 +77,7 @@ npm run dev
 | --- | --- |
 | **시연 중 키오스크 변경** | 화면 URL에 `?kioskId=kiosk-01`, `?kioskId=kiosk-02`, `?kioskId=kiosk-03`을 붙여 각각 38번, 111번, 173번 지점에서 출발합니다. 생략하면 `kiosk-01`을 사용합니다. URL 선택은 빌드나 서버 재시작 없이 적용됩니다. |
 | **설치 위치·출입구 갱신** | 키오스크 위치는 `set-kiosk` 명령으로, 출입구 연결은 `backend_config.json`에서 설정한 뒤 백엔드를 재시작합니다. 보행 그래프가 바뀌면 설정의 `mapVersion`을 맞추고 화면의 지도 데이터도 함께 배포합니다. [키오스크 설치 위치](docs/README.md#키오스크-설치-위치-설정) · [지도와 출입구 설정](docs/README.md#설정과-현재-데이터-범위) |
-| **공지 작성과 보행로 통제** | 서버의 `backend_config.json`에서 `notices`를 추가하거나 수정합니다. 구간을 막으려면 `closedEdgeIds`와 게시 기간을 지정합니다. 백엔드는 다음 경로 요청에 적용하고, 화면은 3초마다 확인해 지도와 안내 중인 경로를 갱신합니다. [공지로 보행 구간 통제](docs/README.md#공지로-보행-구간-통제) |
+| **공지 작성과 보행로 통제** | 서버의 `backend_config.json`에서 `notices`를 편집하거나, `notice_presets.json`에 미리 준비한 공지를 `set-notice <ID> on\|off`로 제어합니다. 백엔드는 다음 경로 요청에 적용하고, 화면은 3초마다 확인해 지도와 안내 중인 경로를 갱신합니다. [공지로 보행 구간 통제](docs/README.md#공지로-보행-구간-통제) |
 | **학기별 WISE 캐시 갱신** | `project/.env`에 학년도·학기와 API 키를 설정하고 `refresh-wise-cache`로 캐시를 생성합니다. 별도 프로세스에서 `--watch` 옵션을 쓰면 설정 주기마다 갱신하며, `GET /v1/meta`에서 상태를 확인할 수 있습니다. [캐시 생성과 주기 설정](docs/README.md#wise-검색-방식과-캐시-갱신) |
 | **라즈베리파이 배포** | [setup_pi.sh](setup_pi.sh)는 빌드된 화면을 포함한 `navi.tgz`를 받아 Gunicorn을 systemd 서비스로 등록합니다. nginx가 화면을 제공하고 `/v1` 요청을 백엔드로 전달하며, 데스크톱 로그인 시 Chromium이 키오스크 모드로 열립니다. |
 

@@ -60,7 +60,7 @@ class CampusData:
         self.kiosks = self._load_kiosks()
         self.notices = self.mapping.get("notices", [])
         self._validate_connections()
-        self._validate_notices(self.notices)
+        self.validate_notices(self.notices)
         for bid, b in self.buildings.items():
             b["entranceCount"] = sum(e["buildingId"] == bid for e in self.entrances)
             b["routingNodeIds"] = sorted(set(b["routingNodeIds"]) | {
@@ -98,7 +98,7 @@ class CampusData:
                 raise ValueError("Unknown entrance node")
             datetime.fromisoformat(e["updatedAt"])
 
-    def _validate_notices(self, notices):
+    def validate_notices(self, notices):
         if not isinstance(notices, list):
             raise ValueError("notices must be a list")
         edge_ids = {edge["id"] for edge in self.graph["edges"]}
@@ -148,7 +148,7 @@ class CampusData:
                 if not isinstance(mapping, dict) or mapping.get("mapVersion") != self.version:
                     raise ValueError("backend_config.json mapVersion must match the running graph")
                 notices = mapping.get("notices", [])
-                self._validate_notices(notices)
+                self.validate_notices(notices)
             except OSError:
                 # Editors may temporarily remove or lock the file while saving.
                 return
