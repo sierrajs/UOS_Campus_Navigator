@@ -51,7 +51,7 @@ npm run preview
 
 ## 강의 검색과 분반 조회
 
-강의 검색은 캐시를 기본으로 사용합니다. `실시간`을 선택하고 검색을 누르면 학교 WISE API로 조회합니다. 분반 화면은 강의를 고를 때의 조회 방식을 이어받으며, 화면에서 방식을 바꾸면 현재 강의의 분반을 다시 조회합니다. [백엔드 캐시 설정](../docs/README.md#wise-검색-방식과-캐시-갱신)
+강의 검색과 분반 조회는 저장 캐시를 우선 사용합니다. 조회 응답이 `503 CACHE_UNAVAILABLE`이면 실시간 WISE 조회로 한 번 더 요청합니다. [백엔드 캐시 설정](../docs/README.md#wise-검색-방식과-캐시-갱신)
 
 ## 폴더 구조
 
@@ -59,7 +59,7 @@ npm run preview
 src/
   main.js               시작점. 글꼴·Leaflet 스타일 불러오기
   app.css               색·글꼴 토큰, Leaflet이 만드는 지도 요소 스타일
-  App.svelte            화면 배치, 부팅 시 API 호출, 미사용 시 자동 초기화
+  App.svelte            화면 배치, 공지 주기 갱신, 미사용 시 자동 초기화
   components/
     TopBar.svelte       로고, 제목, 공지 한 줄, 시계
     CampusMap.svelte    Leaflet 안내도, 범례, 지도 조작 버튼
