@@ -6,6 +6,7 @@ export const ui = $state({
   selectedId: null,   // 홈 지도에서 선택한 건물 번호
   focusRequest: 0,    // 홈 지도가 선택한 건물로 이동해야 할 때 1씩 늘린다
   route: null,        // 지도에 그린 경로: { buildingId, coords: [[위도, 경도]...], distanceM, durationSec }
+  avoidStairs: false,
   mapSource: null,    // 지도 표시를 띄운 찾기 화면: 'building' | 'course' | null (오른쪽 버튼 강조용)
   toast: ''           // 잠깐 뜨는 안내 문구
 });
@@ -27,6 +28,11 @@ export function selectBuilding(id) {
 export function clearSelection() {
   ui.selectedId = null;
   clearRoute();
+}
+
+export function setAvoidStairs(avoidStairs) {
+  ui.avoidStairs = avoidStairs;
+  if (ui.screen === 'home') void refreshRoute();
 }
 
 /** 경로와 버튼 강조를 함께 지운다 (버튼 색 = 지금 지도에 찾기 결과 경로가 있음) */
@@ -88,6 +94,7 @@ export async function refreshRoute() {
       coords: (r.geometry?.coordinates ?? []).map(([lng, lat]) => [lat, lng]),
       distanceM: r.distanceM,
       durationSec: r.estimatedDurationSec,
+      stairs: r.preferences?.avoidStairs,
       // 도착 지점 이름 (예: '창공관 중앙 현관'). 건물 이름과 같으면 따로 보여 주지 않는다
       toLabel: r.destination?.label ?? null
     };

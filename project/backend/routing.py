@@ -110,9 +110,9 @@ class Router:
                                   closed_edge_ids=closed_edge_ids)
             applied = found is not None
             if found is None:
-                uncertain = self.shortest(starts, ends, lambda e: e.get("hasStairs") is not True,
-                                          closed_edge_ids=closed_edge_ids)
-                reason = "STAIRS_DATA_INCOMPLETE" if uncertain else "NO_STAIR_FREE_ROUTE"
+                found = self.shortest(starts, ends, lambda e: e.get("hasStairs") is not True,
+                                      closed_edge_ids=closed_edge_ids)
+                reason = "STAIRS_DATA_INCOMPLETE" if found else "NO_STAIR_FREE_ROUTE"
         if found is None:
             found = self.shortest(starts, ends, lambda e: True, closed_edge_ids=closed_edge_ids)
         if found is None:

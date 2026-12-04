@@ -3,13 +3,22 @@
   // (고른 건물 카드를 지도 위가 아니라 여기에 띄워 지도를 가리지 않는다)
   import { DIRECTORY, BUILDING_BY_ID } from '../lib/buildings.js';
   import { ui } from '../lib/ui.svelte.js';
+  import StairPreference from './StairPreference.svelte';
 
-  /** @type {{ noticeCount: number, active: 'building' | 'course' | null, route: { buildingId: string, distanceM: number, durationSec: number, toLabel?: string | null } | null, onclose: () => void, ongo: (id: string) => void, onbuilding: () => void, oncourse: () => void, onnotices: () => void, onpick: (id: string) => void }} */
+  /** @type {{ noticeCount: number, active: 'building' | 'course' | null, route: { buildingId: string, distanceM: number, durationSec: number, toLabel?: string | null, stairs?: { requested: boolean, applied: boolean, reason?: string | null } } | null, onclose: () => void, ongo: (id: string) => void, onbuilding: () => void, oncourse: () => void, onnotices: () => void, onpick: (id: string) => void }} */
   let { noticeCount = 0, active = null, route = null, onclose, ongo, onbuilding, oncourse, onnotices, onpick } = $props();
 
   const sel = $derived(ui.selectedId ? BUILDING_BY_ID.get(ui.selectedId) : null);
   const routed = $derived(!!route && route.buildingId === ui.selectedId);
   const loading = $derived(!!sel && !routed && !!active); // 찾기 화면에서 길안내를 눌러 경로를 받는 중
+  const stairStatus = $derived.by(() => {
+    const stairs = route?.stairs;
+    if (!stairs?.requested) return '';
+    if (stairs.applied) return '계단 없음이 확인된 경로입니다.';
+    if (stairs.reason === 'STAIRS_DATA_INCOMPLETE') return '일부 구간의 계단 여부가 미확인입니다.';
+    if (stairs.reason === 'NO_STAIR_FREE_ROUTE') return '계단을 피할 길이 없어 일반 경로로 안내합니다.';
+    return '';
+  });
 
   const items = {};
   // 지도에서 건물을 고르면 목록에서도 그 줄이 보이게 스크롤
@@ -41,6 +50,8 @@
     </button>
   </nav>
 
+  <div class="route-options"><StairPreference /></div>
+
   {#if sel}
     <section class="place" aria-live="polite" aria-label="고른 건물">
       <div class="p-head">
@@ -63,6 +74,9 @@
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
+      {#if routed && stairStatus}
+        <p class="stair-status">{stairStatus}</p>
+      {/if}
       {#if !routed && !loading}
         <button class="go" type="button" onclick={() => ongo(sel.id)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -103,6 +117,7 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
   }
   .actions { display: flex; flex-direction: column; }
+  .route-options { padding: 0 clamp(14px, 1.2vw, 24px); border-bottom: 1px solid var(--line); }
   .action {
     display: flex; align-items: center; gap: 16px; text-align: left; cursor: pointer;
     min-height: 5.4em; padding: 0 clamp(14px, 1.2vw, 24px); color: var(--ink);
@@ -142,6 +157,7 @@
   .p-txt > span:last-child { font-size: .86em; color: var(--ink-3); }
   .p-txt > span.door { font-size: .84em; font-weight: 600; color: var(--ink-2); }
   .p-txt em { font-style: normal; font-weight: 800; color: var(--navy); }
+  .stair-status { margin: 0; font-size: .86em; color: var(--ink-2); }
   .p-close {
     margin-left: auto; align-self: flex-start; width: 2.2em; height: 2.2em; flex-shrink: 0; cursor: pointer;
     border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); display: grid; place-items: center;

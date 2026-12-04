@@ -91,6 +91,13 @@
       labels.push({ id: b.id, tip: t, rank: (b.cat.cls === 'fac' ? 1e6 : 2e6) - areaOf(b.ring) * 1e9 });
     }
 
+    // 안내 경로 위에 계단 점선을 남기고, 통제 표시는 그보다 위에 그린다.
+    m.createPane('stairsPane').style.zIndex = '410';
+    m.createPane('closurePane').style.zIndex = '420';
+    L.polyline(CAMPUS.edges.filter((e) => e[4] === true).map((e) => e[3].map(ll)), {
+      pane: 'stairsPane', className: 'stairs-line', weight: 4, dashArray: '3 5', interactive: false
+    }).addTo(m);
+
     // 이름 붙은 보행 지점(출입구): 작은 점 + 이름. 많이 확대했을 때만 보이고, 건물 이름표보다 뒤로 밀린다
     for (const [id, lng, lat, name] of PLACES) {
       L.circleMarker([lat, lng], { className: 'door', radius: 3.5, weight: 1.5, interactive: false }).addTo(m);
@@ -161,7 +168,7 @@
   // - 통행 금지 표시는 묶음마다 하나만, 묶음의 가운데에 단다.
   $effect(() => {
     if (!map || !closedEdgeIds.size) return;
-    const opts = { lineCap: 'round', lineJoin: 'round', interactive: false };
+    const opts = { pane: 'closurePane', lineCap: 'round', lineJoin: 'round', interactive: false };
     const casings = [], lines = [], marks = [];
     for (const group of groupConnected(closedEdgeIds)) {
       const segs = group.map((e) => e[3].map(ll));
@@ -281,7 +288,8 @@
     <div><i class="sw aca"></i>강의·연구동</div>
     <div><i class="sw etc"></i>기타 건물</div>
     <div><i class="sw edge"></i>캠퍼스 경계</div>
-    {#if closedEdgeIds.size}<div><i class="sw closed"></i>통행 제한 구간</div>{/if}
+    <div class="path-key"><i class="sw stairs"></i>계단 구간</div>
+    {#if closedEdgeIds.size}<div class="path-key"><i class="sw closed"></i>통행 제한 구간</div>{/if}
   </div>
 </div>
 
@@ -302,6 +310,7 @@
 
 <style>
   .map { position: absolute; inset: 0; }
+  .map :global(.stairs-line) { stroke: #6d28a6; fill: none; }
   .map :global(.closed-casing) { stroke: #fff; fill: none; }
   .map :global(.closed-line) { stroke: var(--here); fill: none; }
   .map :global(.no-entry) {
@@ -331,6 +340,7 @@
   .sw.fac { background: var(--mb-fac); border: 1px solid var(--mb-fac-line); }
   .sw.etc { background: var(--mb-etc); border: 1px solid var(--mb-etc-line); }
   .sw.closed { height: 5px; background: var(--here); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px var(--line-2); border-radius: 3px; }
+  .sw.stairs { height: 0; border-top: 3px dashed #6d28a6; border-radius: 0; }
   .sw.edge { height: 0; border-top: 2px dashed var(--map-edge); border-radius: 0; }
   .sw.here { width: 14px; height: 14px; border-radius: 50%; background: var(--here); margin: 0 3px; }
 
@@ -345,5 +355,8 @@
   .tools svg { width: 1.45em; height: 1.45em; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tools .here-btn svg { stroke: var(--here); }
 
-  @media (max-width: 1100px) { .legend { display: none; } }
+  @media (max-width: 1100px) {
+    .legend { padding: 8px 10px; }
+    .legend div:not(.path-key) { display: none; }
+  }
 </style>

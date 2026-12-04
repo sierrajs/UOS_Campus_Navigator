@@ -126,8 +126,8 @@ const MockApi = {
   },
 
   /** POST /routes — 키오스크 → 건물. 목업은 키오스크 nodeId에서 로컬 그래프로 계산 (공지의 통제 구간 제외) */
-  async route(kiosk, buildingId) {
-    return mockRoute(kiosk?.nodeId ?? MOCK_KIOSK_NODES[CONFIG.kioskId], buildingId, closedEdgesOf(MOCK_NOTICES));
+  async route(kiosk, buildingId, avoidStairs = false) {
+    return mockRoute(kiosk?.nodeId ?? MOCK_KIOSK_NODES[CONFIG.kioskId], buildingId, closedEdgesOf(MOCK_NOTICES), avoidStairs);
   }
 };
 
@@ -169,18 +169,19 @@ async function cacheFirst(path) {
 // includeGeometry=true 로 선 좌표를 함께 받으므로 그래프를 따로 캐시하지 않아도 된다.
 let mapVersion = CAMPUS.mapVersion;
 
-async function postRoute(kiosk, buildingId, retried = false) {
+async function postRoute(kiosk, buildingId, avoidStairs, retried = false) {
   try {
     return await request('/routes?includeGeometry=true', {
       mapVersion,
       origin: { kind: 'kiosk', kioskId: kiosk?.id ?? CONFIG.kioskId },
-      destination: { kind: 'building', buildingId }
+      destination: { kind: 'building', buildingId },
+      preferences: { avoidStairs }
     });
   } catch (err) {
     const next = err.extra?.currentMapVersion;
     if (!retried && err.code === 'MAP_VERSION_MISMATCH' && next) {
       mapVersion = next;
-      return postRoute(kiosk, buildingId, true);
+      return postRoute(kiosk, buildingId, avoidStairs, true);
     }
     throw err;
   }
@@ -196,7 +197,7 @@ const ServerApi = {
   searchBuildings: (text) => get(`/search?type=building&limit=24&q=${q(text.trim())}`),
   searchCourses: (text) => cacheFirst(`/search?type=course&limit=20&q=${q(text.trim())}`),
   courseSections: (name) => cacheFirst(`/courses/sections?name=${q(name)}`),
-  route: (kiosk, buildingId) => postRoute(kiosk, buildingId)
+  route: (kiosk, buildingId, avoidStairs = false) => postRoute(kiosk, buildingId, avoidStairs)
 };
 
 export const api = CONFIG.useMock ? MockApi : ServerApi;

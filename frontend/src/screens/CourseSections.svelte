@@ -8,6 +8,7 @@
   import PageHead from '../components/PageHead.svelte';
   import Stepper from '../components/Stepper.svelte';
   import MiniMap from '../components/MiniMap.svelte';
+  import StairPreference from '../components/StairPreference.svelte';
 
   /** @type {{ course: { name: string }, kiosk: any, onback: () => void, onroute: (id: string) => void }} */
   let { course, kiosk, onback, onroute } = $props();
@@ -171,6 +172,9 @@
     <div class="cards">
       {#if selected}
         <span class="cl">이 분반 수업 장소 <b class="num">{cards.length}</b>곳</span>
+        {#if cards.some((card) => card.routable)}
+          <StairPreference />
+        {/if}
         {#each cards as c (c.key)}
           <div class="card" class:today={c.isToday}>
             <div class="ctop">

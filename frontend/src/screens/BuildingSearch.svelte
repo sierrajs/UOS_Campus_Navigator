@@ -9,6 +9,7 @@
   import SearchBox from '../components/SearchBox.svelte';
   import Keyboard from '../components/Keyboard.svelte';
   import MiniMap from '../components/MiniMap.svelte';
+  import StairPreference from '../components/StairPreference.svelte';
   import Hl from '../components/Hl.svelte';
 
   /** @type {{ kiosk: any, onhome: () => void, onroute: (id: string) => void }} */
@@ -235,6 +236,7 @@
         </dl>
       </div>
       <div class="go-wrap">
+        <StairPreference />
         <button type="button" class="go" onclick={() => onroute(selected.id)}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           여기로 길안내

@@ -340,8 +340,11 @@ class BackendTests(unittest.TestCase):
         self.assertTrue(route["preferences"]["avoidStairs"]["applied"])
         self.assertEqual(route["distanceM"], 5)
 
-    def test_incomplete_stairs_reports_unapplied(self):
-        body = self.request_route(38, 44, preferences={"avoidStairs": True}).json
+    def test_incomplete_stairs_avoids_known_stairs_and_reports_uncertainty(self):
+        self.small_graph([("E001", 1, 4, 2, True), ("E002", 1, 2, 3, None), ("E003", 2, 4, 3, False)])
+        self.assertEqual(self.request_route().json["nodeIds"], [1, 4])
+        body = self.contract(self.request_route(preferences={"avoidStairs": True}), "/routes", "post")
+        self.assertEqual(body["nodeIds"], [1, 2, 4])
         self.assertFalse(body["preferences"]["avoidStairs"]["applied"])
         self.assertEqual(body["preferences"]["avoidStairs"]["reason"], "STAIRS_DATA_INCOMPLETE")
         self.assertIn("MAY_INCLUDE_STAIRS", body["warnings"])
@@ -349,6 +352,7 @@ class BackendTests(unittest.TestCase):
     def test_no_stair_free_path_falls_back_with_reason(self):
         self.small_graph([("E001", 1, 4, 2, True)])
         body = self.request_route(preferences={"avoidStairs": True}).json
+        self.assertEqual(body["nodeIds"], [1, 4])
         self.assertEqual(body["preferences"]["avoidStairs"]["reason"], "NO_STAIR_FREE_ROUTE")
 
     def test_closed_edge_and_disconnected_graph(self):

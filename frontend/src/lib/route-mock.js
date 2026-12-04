@@ -25,10 +25,10 @@ for (const [id, lng, lat, name] of CAMPUS.nodes) {
   if (name) names.set(id, name);
 }
 const adj = new Map(); // nodeId → [{ edge, to }]
-for (const [id, from, to, coords] of CAMPUS.edges) {
+for (const [id, from, to, coords, hasStairs] of CAMPUS.edges) {
   let len = 0;
   for (let i = 1; i < coords.length; i++) len += dist(coords[i - 1], coords[i]);
-  const edge = { id, from, to, coords, len };
+  const edge = { id, from, to, coords, len, hasStairs };
   if (!nodes.has(from)) nodes.set(from, coords[0]);
   if (!nodes.has(to)) nodes.set(to, coords[coords.length - 1]);
   if (!adj.has(from)) adj.set(from, []);
@@ -54,7 +54,7 @@ function doorCandidates(ring) {
 }
 
 // 여러 도착 후보 중 처음 닿는 곳까지 (= 가장 가까운 곳)
-function dijkstra(start, goals, closed) {
+function dijkstra(start, goals, closed, allowEdge = () => true) {
   const d = new Map([[start, 0]]);
   const prev = new Map(); // nodeId → { edge, from }
   const done = new Set();
@@ -66,7 +66,7 @@ function dijkstra(start, goals, closed) {
     if (goals.has(u)) { goal = u; break; }
     done.add(u);
     for (const { edge, to } of adj.get(u) ?? []) {
-      if (closed.has(edge.id)) continue;
+      if (closed.has(edge.id) || !allowEdge(edge)) continue;
       const nd = du + edge.len;
       if (nd < (d.get(to) ?? Infinity)) { d.set(to, nd); prev.set(to, { edge, from: u }); }
     }
@@ -79,12 +79,16 @@ function dijkstra(start, goals, closed) {
 const problem = (status, code, detail) => Object.assign(new Error(detail), { status, code });
 
 /** Route 응답 (includeGeometry=true 와 같은 모양). closed: 통제 구간 edgeId 집합 */
-export function mockRoute(originNodeId, buildingId, closed = new Set()) {
+export function mockRoute(originNodeId, buildingId, closed = new Set(), avoidStairs = false) {
   const b = BUILDING_BY_ID.get(buildingId);
   if (!b) throw problem(404, 'NOT_FOUND', '해당 건물을 찾을 수 없습니다.');
   const goals = new Set(doorCandidates(b.ring));
   if (!nodes.has(originNodeId) || !goals.size) throw problem(422, 'NO_ROUTING_NODE', '출발 또는 도착 지점이 지도에 등록되지 않았습니다.');
-  const found = dijkstra(originNodeId, goals, closed);
+  const verified = avoidStairs ? dijkstra(originNodeId, goals, closed, (edge) => edge.hasStairs === false) : null;
+  const avoidsKnown = avoidStairs && !verified
+    ? dijkstra(originNodeId, goals, closed, (edge) => edge.hasStairs !== true)
+    : null;
+  const found = verified ?? avoidsKnown ?? dijkstra(originNodeId, goals, closed);
   if (!found) throw problem(422, 'ROUTE_NOT_FOUND', '두 지점을 잇는 길을 찾지 못했습니다.');
   const { goal, steps } = found;
 
@@ -112,7 +116,11 @@ export function mockRoute(originNodeId, buildingId, closed = new Set()) {
     timeSourceSummary: 'estimated',
     destinationEntranceId: null,
     geometry: { type: 'LineString', coordinates },
-    preferences: { avoidStairs: { requested: false, applied: false, reason: null } },
+    preferences: { avoidStairs: {
+      requested: avoidStairs,
+      applied: !!verified,
+      reason: !avoidStairs || verified ? null : avoidsKnown ? 'STAIRS_DATA_INCOMPLETE' : 'NO_STAIR_FREE_ROUTE'
+    } },
     warnings: names.has(goal) ? [] : ['BUILDING_ENTRANCE_UNKNOWN']
   };
 }

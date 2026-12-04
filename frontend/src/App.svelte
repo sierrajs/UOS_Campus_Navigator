@@ -4,7 +4,7 @@
   import { CAMPUS } from './lib/campus-data.js';
   import { api, closedEdgesOf } from './lib/api.js';
   import { nodePosition } from './lib/route-mock.js';
-  import { ui, selectBuilding, clearSelection, openScreen, goHome, showOnMap, showRoute, refreshRoute } from './lib/ui.svelte.js';
+  import { ui, selectBuilding, clearSelection, setAvoidStairs, openScreen, goHome, showOnMap, showRoute, refreshRoute } from './lib/ui.svelte.js';
 
   import TopBar from './components/TopBar.svelte';
   import CampusMap from './components/CampusMap.svelte';
@@ -72,6 +72,7 @@
     const reset = () => {
       goHome();
       clearSelection();
+      setAvoidStairs(false);
       mapRef?.fitCampus(true);
     };
     const bump = () => {
@@ -99,7 +100,7 @@
   }
 
   // 길안내: 홈 지도로 돌아가 키오스크 → 건물 경로를 바로 그린다 (POST /routes)
-  const toRoute = (source) => (id) => showRoute(id, () => api.route(kiosk, id), source);
+  const toRoute = (source) => (id) => showRoute(id, () => api.route(kiosk, id, ui.avoidStairs), source);
 </script>
 
 <div class="app" inert={ui.screen !== 'home'}>

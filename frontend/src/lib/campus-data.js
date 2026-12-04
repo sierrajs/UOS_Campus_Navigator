@@ -5,7 +5,7 @@
  * outline:   안내용 캠퍼스 경계 [[경도, 위도], ...]
  * buildings: [buildingId|null, displayName|null, ring]
  * nodes:     [nodeId, 경도, 위도, name|null]  (name: 출입구 등 사람이 붙인 지점 이름)
- * edges:     [edgeId, from, to, coordinates]
+ * edges:     [edgeId, from, to, coordinates, hasStairs]
  */
 import base from './campus-base.json';
 import graph from '../../../aaa/map_graph.json';
@@ -14,5 +14,5 @@ export const CAMPUS = {
   ...base,
   mapVersion: graph.mapVersion,
   nodes: graph.nodes.map(({ id, longitude, latitude, name }) => [id, longitude, latitude, name ?? null]),
-  edges: graph.edges.map(({ id, from, to, geometry }) => [id, from, to, geometry.coordinates])
+  edges: graph.edges.map(({ id, from, to, geometry, hasStairs }) => [id, from, to, geometry.coordinates, hasStairs])
 };
